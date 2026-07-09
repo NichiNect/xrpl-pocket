@@ -16,3 +16,5 @@ export interface CredentialDetectionResult {
   info: CredentialInfo | null
   error: string | null
 }
+
+export type WalletStatus = 'disconnected' | 'connected' | 'locked'

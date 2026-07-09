@@ -1,69 +1,74 @@
-import type { Connector, ConnectorType, ConnectorAccount } from '~/types/connector'
-import type { WalletSession } from '~/types/wallet'
+import type { ConnectorType, ConnectorAccount } from '~/types/connector'
 import { SecretConnector } from './connector/secret-connector'
-import { XamanConnector } from './connector/xaman-connector'
-import { IndexedDBStorage } from './storage/indexed-db'
+import { WalletService } from './wallet/wallet-service'
+import type { CredentialInfo } from '~/types/credential'
+import type { WalletServiceStatus } from './wallet/wallet-service'
 
 export class WalletManager {
-  private connectors: Map<ConnectorType, Connector> = new Map()
-  private activeConnector: Connector | null = null
-  private storage: IndexedDBStorage
+  private secretConnector: SecretConnector
+  private walletService: WalletService
 
   constructor() {
-    this.storage = new IndexedDBStorage()
-    this.registerBuiltinConnectors()
+    this.secretConnector = new SecretConnector()
+    this.walletService = new WalletService()
   }
 
-  private registerBuiltinConnectors(): void {
-    this.registerConnector(new SecretConnector())
-    this.registerConnector(new XamanConnector())
+  getWalletService(): WalletService {
+    return this.walletService
   }
 
-  registerConnector(connector: Connector): void {
-    this.connectors.set(connector.type, connector)
+  getSecretConnector(): SecretConnector {
+    return this.secretConnector
   }
 
-  getConnector(type: ConnectorType): Connector | null {
-    return this.connectors.get(type) ?? null
-  }
+  async connectWithCredential(credential: CredentialInfo): Promise<ConnectorAccount> {
+    const address = await this.walletService.connect(credential)
+    const pubKey = this.walletService.getPublicKey()!
 
-  getActiveConnector(): Connector | null {
-    return this.activeConnector
-  }
-
-  async connect(type: ConnectorType): Promise<ConnectorAccount> {
-    const connector = this.connectors.get(type)
-    if (!connector) {
-      throw new Error(`No connector registered for type: ${type}`)
+    const signer = async (tx: Record<string, unknown>) => {
+      return this.walletService.signTransaction(tx)
     }
-    const account = await connector.connect()
-    this.activeConnector = connector
-    await this.saveSession({ connectorType: type })
-    return account
+    this.secretConnector.setSigner(signer)
+    this.secretConnector.setAccountInfo(address, pubKey)
+
+    return this.secretConnector.connect()
   }
 
   async disconnect(): Promise<void> {
-    if (this.activeConnector) {
-      await this.activeConnector.disconnect()
-      this.activeConnector = null
-    }
-    await this.storage.remove('wallet-session')
+    await this.walletService.disconnect()
+    await this.secretConnector.disconnect()
   }
 
-  async restoreSession(): Promise<ConnectorAccount | null> {
-    const session = await this.storage.load<WalletSession>('wallet-session')
-    if (!session) {
-      return null
-    }
-    const connector = this.connectors.get(session.connectorType)
-    if (!connector) {
-      return null
-    }
-    this.activeConnector = connector
-    return connector.getAccount()
+  async lock(): Promise<void> {
+    await this.walletService.lock()
+    await this.secretConnector.disconnect()
   }
 
-  private async saveSession(session: WalletSession): Promise<void> {
-    await this.storage.save('wallet-session', session)
+  async unlock(): Promise<ConnectorAccount | null> {
+    const address = await this.walletService.unlock()
+    if (!address) return null
+
+    const pubKey = this.walletService.getPublicKey()!
+    const signer = async (tx: Record<string, unknown>) => {
+      return this.walletService.signTransaction(tx)
+    }
+    this.secretConnector.setSigner(signer)
+    this.secretConnector.setAccountInfo(address, pubKey)
+    return this.secretConnector.connect()
+  }
+
+  async restoreSession(): Promise<WalletServiceStatus> {
+    const status = await this.walletService.restoreSession()
+    if (status === 'connected') {
+      const signer = async (tx: Record<string, unknown>) => {
+        return this.walletService.signTransaction(tx)
+      }
+      this.secretConnector.setSigner(signer)
+      const address = this.walletService.getAddress()!
+      const pubKey = this.walletService.getPublicKey()!
+      this.secretConnector.setAccountInfo(address, pubKey)
+      await this.secretConnector.connect()
+    }
+    return status
   }
 }
