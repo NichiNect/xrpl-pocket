@@ -2,10 +2,12 @@
 import { detectCredential } from '~/services/credential-detector'
 import type { CredentialInfo } from '~/types/credential'
 import { useWallet } from '~/composables/useWallet'
+import type { PendingPayload } from '~/services/connector/xaman-connector'
 
 const {
   status,
   account,
+  connectorType,
   isConnected,
   isLocked,
   isDisconnected,
@@ -15,12 +17,21 @@ const {
   lock,
   unlock,
   restoreSession,
+  initXamanSignIn,
+  connectXaman,
+  cancelXamanPending,
+  getPendingPayload,
 } = useWallet()
 
 const credentialInput = ref('')
 const error = ref('')
 const loading = ref(false)
 const detected = ref<CredentialInfo | null>(null)
+
+const xamanPayload = ref<PendingPayload | null>(null)
+const xamanLoading = ref(false)
+const xamanError = ref('')
+const showQr = ref(false)
 
 onMounted(async () => {
   await restoreSession()
@@ -37,6 +48,23 @@ watch(credentialInput, (value) => {
       error.value = result.error
     }
   }
+})
+
+watch(showQr, (open) => {
+  if (!open && xamanPayload.value) {
+    cancelXamanPending()
+    xamanPayload.value = null
+    xamanError.value = 'Connection cancelled'
+  }
+})
+
+let pollingWatcher: ReturnType<typeof setInterval> | null = null
+
+onUnmounted(() => {
+  if (pollingWatcher) {
+    clearInterval(pollingWatcher)
+  }
+  cancelXamanPending()
 })
 
 async function handleConnect() {
@@ -64,6 +92,36 @@ async function handleConnect() {
   } finally {
     loading.value = false
   }
+}
+
+async function handleXamanConnect() {
+  xamanLoading.value = true
+  xamanError.value = ''
+  try {
+    const payload = await initXamanSignIn()
+    xamanPayload.value = payload
+    showQr.value = true
+    await connectXaman()
+    showQr.value = false
+    xamanPayload.value = null
+  } catch (err) {
+    xamanError.value = err instanceof Error ? err.message : 'Failed to connect with Xaman'
+    showQr.value = false
+    xamanPayload.value = null
+  } finally {
+    xamanLoading.value = false
+  }
+}
+
+function handleXamanCancel() {
+  if (pollingWatcher) {
+    clearInterval(pollingWatcher)
+    pollingWatcher = null
+  }
+  cancelXamanPending()
+  showQr.value = false
+  xamanPayload.value = null
+  xamanError.value = 'Connection cancelled'
 }
 
 async function handleDisconnect() {
@@ -106,6 +164,8 @@ const credentialLabel = computed(() => {
   }
   return labels[detected.value.type] ?? 'Unknown'
 })
+
+const isXaman = computed(() => connectorType.value === 'xaman')
 </script>
 
 <template>
@@ -123,38 +183,73 @@ const credentialLabel = computed(() => {
             Connect Wallet
           </h2>
           <p class="mt-1 text-sm text-text-secondary dark:text-text-secondary-dark">
-            Enter your XRPL credential to get started
+            Choose how to connect your XRPL wallet
           </p>
         </div>
       </div>
 
-      <div class="flex flex-col gap-4">
-        <BaseInput
-          v-model="credentialInput"
-          placeholder="Paste your seed or private key..."
-          :error="error"
-        />
+      <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-4">
+          <h3 class="text-sm font-semibold text-text-primary dark:text-text-primary-dark">
+            Seed / Private Key
+          </h3>
+          <BaseInput
+            v-model="credentialInput"
+            placeholder="Paste your seed or private key..."
+            :error="error"
+          />
 
-        <div
-          v-if="detected"
-          class="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 dark:border-border-dark dark:bg-surface-dark"
-        >
-          <span class="text-sm text-text-secondary dark:text-text-secondary-dark">
-            Detected
-          </span>
-          <span class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
-            {{ credentialLabel }}
-          </span>
+          <div
+            v-if="detected"
+            class="flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 dark:border-border-dark dark:bg-surface-dark"
+          >
+            <span class="text-sm text-text-secondary dark:text-text-secondary-dark">
+              Detected
+            </span>
+            <span class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
+              {{ credentialLabel }}
+            </span>
+          </div>
+
+          <BaseButton
+            :loading="loading"
+            :disabled="!detected"
+            block
+            @click="handleConnect"
+          >
+            Connect Wallet
+          </BaseButton>
         </div>
 
-        <BaseButton
-          :loading="loading"
-          :disabled="!detected"
-          block
-          @click="handleConnect"
-        >
-          Connect Wallet
-        </BaseButton>
+        <BaseDivider label="or" />
+
+        <div class="flex flex-col gap-4">
+          <h3 class="text-sm font-semibold text-text-primary dark:text-text-primary-dark">
+            Xaman App
+          </h3>
+          <p class="text-xs text-text-secondary dark:text-text-secondary-dark">
+            Connect using Xaman without exposing your keys
+          </p>
+          <BaseButton
+            :loading="xamanLoading"
+            block
+            @click="handleXamanConnect"
+          >
+            <div class="flex flex-row items-center justify-center gap-2">
+              <FontAwesomeIcon
+                icon="fa-solid fa-qrcode"
+                class="h-4 w-4"
+              />
+              Connect with Xaman
+            </div>
+          </BaseButton>
+          <p
+            v-if="xamanError"
+            class="text-xs text-danger"
+          >
+            {{ xamanError }}
+          </p>
+        </div>
       </div>
     </template>
 
@@ -195,6 +290,12 @@ const credentialLabel = computed(() => {
           <h2 class="text-xl font-bold text-text-primary dark:text-text-primary-dark">
             Wallet Connected
           </h2>
+          <p
+            v-if="isXaman"
+            class="mt-1 text-xs font-medium text-primary"
+          >
+            via Xaman
+          </p>
         </div>
       </div>
 
@@ -209,14 +310,16 @@ const credentialLabel = computed(() => {
         </div>
 
         <div class="flex gap-3">
-          <BaseButton
-            variant="outline"
-            block
-            :loading="loading"
-            @click="handleLock"
-          >
-            Lock
-          </BaseButton>
+          <template v-if="!isXaman">
+            <BaseButton
+              variant="outline"
+              block
+              :loading="loading"
+              @click="handleLock"
+            >
+              Lock
+            </BaseButton>
+          </template>
           <BaseButton
             variant="danger"
             block
@@ -230,10 +333,17 @@ const credentialLabel = computed(() => {
     </template>
 
     <p
-      v-if="error && isConnected"
+      v-if="error && isConnected && !isXaman"
       class="text-center text-sm text-danger"
     >
       {{ error }}
     </p>
+
+    <WalletQrDialog
+      v-model="showQr"
+      :payload="xamanPayload"
+      :loading="xamanLoading"
+      @cancel="handleXamanCancel"
+    />
   </div>
 </template>

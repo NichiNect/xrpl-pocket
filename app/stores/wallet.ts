@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { WalletState } from '~/types/wallet'
 import type { WalletStatus } from '~/types/credential'
+import type { ConnectorType } from '~/types/connector'
 
 export const useWalletStore = defineStore('wallet', {
   state: (): WalletState => ({
@@ -10,10 +11,10 @@ export const useWalletStore = defineStore('wallet', {
   }),
 
   actions: {
-    setConnected(address: string, publicKey: string) {
+    setConnected(address: string, publicKey: string, connectorType: ConnectorType = 'secret') {
       this.status = 'connected'
-      this.connectorType = 'secret'
-      this.account = { address, publicKey, type: 'secret' }
+      this.connectorType = connectorType
+      this.account = { address, publicKey, type: connectorType }
     },
     setLocked() {
       this.status = 'locked'

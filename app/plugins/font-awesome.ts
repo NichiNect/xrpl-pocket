@@ -1,10 +1,10 @@
 import { config, library } from '@fortawesome/fontawesome-svg-core'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
-import { faHouse, faWallet, faCog, faBoxOpen, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
+import { faHouse, faWallet, faCog, faBoxOpen, faTriangleExclamation, faQrcode } from '@fortawesome/free-solid-svg-icons'
 
 config.autoAddCss = false
 
-library.add(faHouse, faWallet, faCog, faBoxOpen, faTriangleExclamation)
+library.add(faHouse, faWallet, faCog, faBoxOpen, faTriangleExclamation, faQrcode)
 
 export default defineNuxtPlugin({
   name: 'font-awesome',

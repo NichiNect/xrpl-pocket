@@ -1,6 +1,9 @@
 import { useWalletStore } from '~/stores/wallet'
 import { WalletManager } from '~/services/wallet-manager'
 import type { CredentialInfo } from '~/types/credential'
+import type { PendingPayload } from '~/services/connector/xaman-connector'
+import type { XamanConfig } from '~/types/xaman'
+import type { NetworkConfig } from '~/types/network'
 
 let manager: WalletManager | null = null
 
@@ -17,7 +20,7 @@ export function useWallet() {
   async function connect(credential: CredentialInfo) {
     const m = getManager()
     const account = await m.connectWithCredential(credential)
-    store.setConnected(account.address, account.publicKey)
+    store.setConnected(account.address, account.publicKey, 'secret')
     return account
   }
 
@@ -37,23 +40,78 @@ export function useWallet() {
     const m = getManager()
     const account = await m.unlock()
     if (account) {
-      store.setConnected(account.address, account.publicKey)
+      store.setConnected(account.address, account.publicKey, 'secret')
     }
     return account
   }
 
   async function restoreSession() {
     const m = getManager()
-    const status = await m.restoreSession()
-    store.setStatus(status)
-    if (status === 'connected') {
+    const result = await m.restoreSession()
+    if (result === 'xaman') {
+      const xc = m.getXamanConnector()
+      const session = xc.getSession()
+      if (session) {
+        store.setConnected(session.address, session.publicKey, 'xaman')
+      }
+      return result
+    }
+    store.setStatus(result)
+    if (result === 'connected') {
       const addr = m.getWalletService().getAddress()
       const pubKey = m.getWalletService().getPublicKey()
       if (addr && pubKey) {
-        store.setConnected(addr, pubKey)
+        store.setConnected(addr, pubKey, 'secret')
       }
     }
-    return status
+    return result
+  }
+
+  async function initXamanSignIn(network?: NetworkConfig): Promise<PendingPayload> {
+    const m = getManager()
+    const config = await m.loadXamanConfig()
+    if (!config) {
+      throw new Error('Xaman API not configured. Add your API credentials in Settings.')
+    }
+    m.getXamanConnector().setConfig(config)
+    return m.initXamanSignIn(network)
+  }
+
+  async function connectXaman(): Promise<void> {
+    const m = getManager()
+    const account = await m.connectWithXaman()
+    store.setConnected(account.address, account.publicKey, 'xaman')
+  }
+
+  function cancelXamanPending(): void {
+    const m = getManager()
+    m.cancelXamanPending()
+  }
+
+  async function saveXamanConfig(config: XamanConfig): Promise<void> {
+    const m = getManager()
+    await m.saveXamanConfig(config)
+  }
+
+  async function loadXamanConfig(): Promise<XamanConfig | null> {
+    const m = getManager()
+    return m.loadXamanConfig()
+  }
+
+  async function hasXamanConfig(): Promise<boolean> {
+    const m = getManager()
+    return m.hasXamanConfig()
+  }
+
+  async function testXamanConnection(): Promise<boolean> {
+    const m = getManager()
+    const config = await m.loadXamanConfig()
+    if (!config) throw new Error('No Xaman config saved')
+    return m.testXamanConfig(config)
+  }
+
+  function getPendingPayload(): PendingPayload | null {
+    return getManager().getXamanConnector().getPendingPayload()
   }
 
   function getAddress() {
@@ -74,5 +132,13 @@ export function useWallet() {
     unlock,
     restoreSession,
     getAddress,
+    initXamanSignIn,
+    connectXaman,
+    cancelXamanPending,
+    saveXamanConfig,
+    loadXamanConfig,
+    hasXamanConfig,
+    getPendingPayload,
+    testXamanConnection,
   }
 }
