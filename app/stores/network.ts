@@ -31,4 +31,35 @@ export const useNetworkStore = defineStore('network', {
     available: DEFAULT_NETWORKS,
     connected: false,
   }),
+
+  actions: {
+    setConnected(connected: boolean) {
+      this.connected = connected
+    },
+
+    async switchNetwork(networkId: string) {
+      const network = this.available.find(n => n.id === networkId)
+      if (!network) {
+        throw new Error(`Network "${networkId}" not found`)
+      }
+      this.currentNetworkId = networkId
+      this.connected = false
+    },
+
+    addCustomNetwork(network: NetworkConfig) {
+      const existing = this.available.find(n => n.id === network.id)
+      if (existing) {
+        Object.assign(existing, network)
+        return
+      }
+      this.available.push(network)
+    },
+
+    removeNetwork(networkId: string) {
+      const network = this.available.find(n => n.id === networkId)
+      if (network?.type === 'custom') {
+        this.available = this.available.filter(n => n.id !== networkId)
+      }
+    },
+  },
 })

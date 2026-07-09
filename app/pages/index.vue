@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useWallet } from '~/composables/useWallet'
 import { useNetwork } from '~/composables/useNetwork'
+import { useAccount } from '~/composables/useAccount'
 import type { TokenItem } from '~/components/scaffold/dashboard/TokenList.vue'
 import type { NftItem } from '~/components/scaffold/dashboard/NftSummary.vue'
 import type { TransactionItem } from '~/components/scaffold/dashboard/RecentTransactions.vue'
@@ -11,12 +12,14 @@ const {
   status: walletStatus,
   account,
   isConnected,
+  isLocked,
   address,
   connectorType,
   restoreSession,
 } = useWallet()
 
-const { currentNetwork, connected: networkConnected } = useNetwork()
+const { currentNetwork, connected: networkConnected, connect: networkConnect } = useNetwork()
+const { info: accountInfo, lines, fetchInfo, fetchLines, getNftCount } = useAccount()
 
 const loading = ref(true)
 const tokens = ref<TokenItem[]>([])
@@ -26,8 +29,8 @@ const transactions = ref<TransactionItem[]>([])
 const quickActions: QuickAction[] = [
   { label: 'Send', icon: 'fa-solid fa-paper-plane', to: '/send' },
   { label: 'Receive', icon: 'fa-solid fa-circle-down', to: '/receive' },
-  { label: 'Swap', icon: 'fa-solid fa-arrows-rotate', to: '/swap', disabled: true },
-  { label: 'Buy', icon: 'fa-solid fa-plus', to: '/buy', disabled: true },
+  { label: 'Transactions', icon: 'fa-solid fa-clock-rotate-left', to: '/transactions' },
+  { label: 'Trust Lines', icon: 'fa-solid fa-handshake', to: '/trust-lines' },
 ]
 
 const networkStatus = computed<NetworkStatus>(() => {
@@ -35,10 +38,72 @@ const networkStatus = computed<NetworkStatus>(() => {
   return networkConnected ? 'connected' : 'connecting'
 })
 
+const balanceXrp = computed(() => {
+  if (!accountInfo.value) return null
+  return (Number(accountInfo.value.balance) / 1_000_000).toFixed(2)
+})
+
 onMounted(async () => {
   await restoreSession()
+
+  if (isConnected.value && address.value) {
+    try {
+      await networkConnect()
+      await loadAccountData()
+      await loadTrustLinesData()
+      await loadNftData()
+    } catch (e) {
+      console.error('Failed to load dashboard data:', e)
+    }
+  }
+
   loading.value = false
 })
+
+async function loadAccountData() {
+  if (!address.value) return
+  const info = await fetchInfo(address.value)
+  if (info) {
+    tokens.value = [
+      {
+        currency: 'XRP',
+        balance: balanceXrp.value ?? '0',
+        usdValue: undefined,
+      },
+    ]
+  }
+}
+
+async function loadTrustLinesData() {
+  if (!address.value) return
+  try {
+    const result = await fetchLines(address.value)
+    for (const line of result) {
+      tokens.value.push({
+        currency: line.currency,
+        issuer: line.account,
+        balance: Number(line.balance).toFixed(6),
+        usdValue: undefined,
+      })
+    }
+  } catch {
+    // trust lines may not load for fresh accounts
+  }
+}
+
+async function loadNftData() {
+  if (!address.value) return
+  try {
+    const count = await getNftCount(address.value)
+    if (count > 0) {
+      nfts.value = Array.from({ length: Math.min(count, 6) }, (_, i) => ({
+        id: `nft-${i}`,
+      }))
+    }
+  } catch {
+    // nft count may fail
+  }
+}
 </script>
 
 <template>
@@ -46,7 +111,7 @@ onMounted(async () => {
     <div class="flex flex-col gap-4 sm:grid sm:grid-cols-3 sm:gap-4">
       <div class="sm:col-span-2">
         <ScaffoldDashboardPortfolioCard
-          :xrp-balance="isConnected ? '0.00' : null"
+          :xrp-balance="balanceXrp"
           :loading="loading || walletStatus === 'locked'"
           :address="address"
         >

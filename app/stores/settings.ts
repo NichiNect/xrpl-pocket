@@ -12,4 +12,18 @@ export const useSettingsStore = defineStore('settings', {
     language: 'en',
     currency: 'XRP',
   }),
+
+  actions: {
+    setTheme(theme: 'light' | 'dark' | 'system') {
+      this.theme = theme
+    },
+
+    setLanguage(language: string) {
+      this.language = language
+    },
+
+    setCurrency(currency: string) {
+      this.currency = currency
+    },
+  },
 })

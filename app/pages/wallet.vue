@@ -2,6 +2,8 @@
 import { detectCredential } from '~/services/credential-detector'
 import type { CredentialInfo } from '~/types/credential'
 import { useWallet } from '~/composables/useWallet'
+import { useAccount } from '~/composables/useAccount'
+import { useNetwork } from '~/composables/useNetwork'
 import type { PendingPayload } from '~/services/connector/xaman-connector'
 
 const {
@@ -23,6 +25,9 @@ const {
   getPendingPayload,
 } = useWallet()
 
+const { info: accountInfo, fetchInfo } = useAccount()
+const { connect: networkConnect } = useNetwork()
+
 const credentialInput = ref('')
 const error = ref('')
 const loading = ref(false)
@@ -35,7 +40,25 @@ const showQr = ref(false)
 
 onMounted(async () => {
   await restoreSession()
+  if (isConnected.value && address.value) {
+    await loadAccountInfo()
+  }
 })
+
+watch(isConnected, async (connected) => {
+  if (connected && address.value) {
+    await loadAccountInfo()
+  }
+})
+
+async function loadAccountInfo() {
+  try {
+    await networkConnect()
+    await fetchInfo(address.value!)
+  } catch {
+    // network not ready yet
+  }
+}
 
 watch(credentialInput, (value) => {
   error.value = ''
@@ -87,6 +110,7 @@ async function handleConnect() {
   error.value = ''
   try {
     await connect(detected.value!)
+    await loadAccountInfo()
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to connect'
   } finally {
@@ -104,6 +128,7 @@ async function handleXamanConnect() {
     await connectXaman()
     showQr.value = false
     xamanPayload.value = null
+    await loadAccountInfo()
   } catch (err) {
     xamanError.value = err instanceof Error ? err.message : 'Failed to connect with Xaman'
     showQr.value = false
@@ -147,6 +172,7 @@ async function handleUnlock() {
   error.value = ''
   try {
     await unlock()
+    await loadAccountInfo()
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to unlock'
   } finally {
@@ -166,6 +192,10 @@ const credentialLabel = computed(() => {
 })
 
 const isXaman = computed(() => connectorType.value === 'xaman')
+const balanceXrp = computed(() => {
+  if (!accountInfo.value) return null
+  return (Number(accountInfo.value.balance) / 1_000_000).toFixed(2)
+})
 </script>
 
 <template>
@@ -279,7 +309,7 @@ const isXaman = computed(() => connectorType.value === 'xaman')
     </template>
 
     <template v-else-if="isConnected && account">
-      <div class="flex flex-col items-center gap-4 py-8 text-center">
+      <div class="flex flex-col items-center gap-4 py-6 text-center">
         <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-success/10">
           <FontAwesomeIcon
             icon="fa-solid fa-check-circle"
@@ -307,6 +337,25 @@ const isXaman = computed(() => connectorType.value === 'xaman')
           <p class="break-all font-mono text-sm text-text-primary dark:text-text-primary-dark">
             {{ address }}
           </p>
+        </div>
+
+        <div v-if="accountInfo" class="grid grid-cols-2 gap-3">
+          <div class="rounded-lg border border-border bg-surface p-3 dark:border-border-dark dark:bg-surface-dark">
+            <p class="text-xs font-medium text-text-secondary dark:text-text-secondary-dark">Balance</p>
+            <p class="mt-0.5 text-base font-bold text-text-primary dark:text-text-primary-dark">{{ balanceXrp }} XRP</p>
+          </div>
+          <div class="rounded-lg border border-border bg-surface p-3 dark:border-border-dark dark:bg-surface-dark">
+            <p class="text-xs font-medium text-text-secondary dark:text-text-secondary-dark">Sequence</p>
+            <p class="mt-0.5 text-base font-bold text-text-primary dark:text-text-primary-dark">{{ accountInfo.sequence }}</p>
+          </div>
+          <div class="rounded-lg border border-border bg-surface p-3 dark:border-border-dark dark:bg-surface-dark">
+            <p class="text-xs font-medium text-text-secondary dark:text-text-secondary-dark">Reserve</p>
+            <p class="mt-0.5 text-base font-bold text-text-primary dark:text-text-primary-dark">{{ accountInfo.reserve.total }} XRP</p>
+          </div>
+          <div class="rounded-lg border border-border bg-surface p-3 dark:border-border-dark dark:bg-surface-dark">
+            <p class="text-xs font-medium text-text-secondary dark:text-text-secondary-dark">Owner Count</p>
+            <p class="mt-0.5 text-base font-bold text-text-primary dark:text-text-primary-dark">{{ accountInfo.ownerCount }}</p>
+          </div>
         </div>
 
         <div class="flex gap-3">

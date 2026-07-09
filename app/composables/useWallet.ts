@@ -4,6 +4,7 @@ import type { CredentialInfo } from '~/types/credential'
 import type { PendingPayload } from '~/services/connector/xaman-connector'
 import type { XamanConfig } from '~/types/xaman'
 import type { NetworkConfig } from '~/types/network'
+import type { SignResult } from '~/types/connector'
 
 let manager: WalletManager | null = null
 
@@ -118,6 +119,21 @@ export function useWallet() {
     return getManager().getWalletService().getAddress()
   }
 
+  function getPublicKey(): string | null {
+    return store.account?.publicKey ?? null
+  }
+
+  async function signTransaction(txJson: Record<string, unknown>): Promise<SignResult> {
+    const m = getManager()
+    const ct = store.connectorType
+    if (!ct) throw new Error('No active wallet connector')
+
+    if (ct === 'secret') {
+      return m.getSecretConnector().signTransaction(txJson)
+    }
+    return m.getXamanConnector().signTransaction(txJson)
+  }
+
   return {
     status: computed(() => store.status),
     account: computed(() => store.account),
@@ -132,6 +148,8 @@ export function useWallet() {
     unlock,
     restoreSession,
     getAddress,
+    getPublicKey,
+    signTransaction,
     initXamanSignIn,
     connectXaman,
     cancelXamanPending,
