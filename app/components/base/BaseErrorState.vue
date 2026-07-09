@@ -20,7 +20,7 @@ const emit = defineEmits<{
   <div class="flex flex-col items-center justify-center gap-4 py-16 text-center">
     <div class="flex h-16 w-16 items-center justify-center rounded-full bg-danger-light dark:bg-danger/20">
       <FontAwesomeIcon
-        icon="fa-solid fa-exclamation-triangle"
+        icon="fa-solid fa-triangle-exclamation"
         class="h-8 w-8 text-danger"
       />
     </div>

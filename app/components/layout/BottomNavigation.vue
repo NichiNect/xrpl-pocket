@@ -13,8 +13,8 @@ defineProps<Props>()
 </script>
 
 <template>
-  <nav class="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-surface dark:border-border-dark dark:bg-surface-dark lg:hidden">
-    <div class="flex">
+  <nav class="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-surface dark:border-border-dark dark:bg-surface-dark">
+    <div class="mx-auto flex max-w-lg">
       <NuxtLink
         v-for="tab in tabs"
         :key="tab.to"
