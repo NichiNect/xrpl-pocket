@@ -87,7 +87,7 @@ The following are intentionally out of scope.
 | State Management | Pinia |
 | XRPL SDK | xrpl.js |
 | Storage | IndexedDB + LocalStorage |
-| Package Manager | pnpm |
+| Package Manager | yarn |
 
 ---
 
@@ -147,7 +147,6 @@ Business logic must never exist inside UI components.
 .
 ├── .agents/
 ├── .prompts/
-├── .examples/
 ├── app/
 ├── public/
 ├── server/
@@ -251,11 +250,6 @@ Contains project documentation for AI.
 
 Contains implementation prompts.
 
-## .examples/
-
-Contains reference implementations.
-
----
 
 # Current Scope
 

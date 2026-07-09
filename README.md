@@ -62,7 +62,7 @@ XRPLPocket follows several core principles:
 | State Management | Pinia |
 | XRPL SDK | xrpl.js |
 | Storage | IndexedDB + Local Storage |
-| Package Manager | pnpm |
+| Package Manager | yarn |
 
 ---
 
@@ -72,7 +72,6 @@ XRPLPocket follows several core principles:
 .
 ├── .agents/
 ├── .prompts/
-├── .examples/
 ├── app/
 ├── public/
 ├── server/
@@ -89,7 +88,7 @@ Detailed project documentation can be found inside the `.agents` directory.
 ## Requirements
 
 - Node.js 22+
-- pnpm
+- yarn
 - Git
 
 ## Installation
@@ -99,25 +98,25 @@ git clone https://github.com/<your-org>/xrpl-pocket.git
 
 cd xrpl-pocket
 
-pnpm install
+yarn install
 ```
 
 ## Development
 
 ```bash
-pnpm dev
+yarn dev
 ```
 
 ## Build
 
 ```bash
-pnpm build
+yarn build
 ```
 
 ## Preview
 
 ```bash
-pnpm preview
+yarn preview
 ```
 
 ---
@@ -157,12 +156,6 @@ Project knowledge and development rules.
 ```
 
 Step-by-step implementation prompts.
-
-```
-.examples/
-```
-
-Reference implementations and best practices.
 
 This structure enables even lightweight AI models to understand the project consistently.
 
