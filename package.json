@@ -32,6 +32,7 @@
     "@oxc-transform/binding-win32-x64-msvc": "0.133.0",
     "@pinia/nuxt": "^0.11.0",
     "@playwright/test": "^1.52.0",
+    "@tailwindcss/vite": "^4.3.2",
     "@typescript-eslint/eslint-plugin": "^8.63.0",
     "@typescript-eslint/parser": "^8.63.0",
     "@vueuse/core": "^12.8.0",

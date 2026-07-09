@@ -1,35 +1,44 @@
 <template>
-  <div class="min-h-screen bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
-    <header class="border-b border-gray-200 dark:border-gray-800">
-      <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-        <h1 class="text-xl font-bold">
-          XRPLPocket
-        </h1>
-        <nav class="flex items-center gap-4">
-          <NuxtLink
-            to="/"
-            class="text-sm hover:underline"
-          >
-            Home
-          </NuxtLink>
-          <NuxtLink
-            to="/wallet"
-            class="text-sm hover:underline"
-          >
-            Wallet
-          </NuxtLink>
-          <NuxtLink
-            to="/settings"
-            class="text-sm hover:underline"
-          >
-            Settings
-          </NuxtLink>
-        </nav>
-      </div>
-    </header>
+  <div class="min-h-screen bg-background text-text-primary dark:bg-background-dark dark:text-text-primary-dark">
+    <AppHeader @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
-    <main class="mx-auto max-w-7xl px-4 py-8">
-      <slot />
+    <AppSidebar
+      :items="navItems"
+      :open="sidebarOpen"
+      @close="sidebarOpen = false"
+    />
+
+    <main class="pb-20 pt-4 lg:ml-64 lg:pb-4">
+      <AppContainer>
+        <slot />
+      </AppContainer>
     </main>
+
+    <BottomNavigation :tabs="navTabs" />
   </div>
 </template>
+
+<script setup lang="ts">
+const route = useRoute()
+
+const sidebarOpen = ref(false)
+
+const navItems = [
+  { label: 'Home', to: '/', icon: 'fa-solid fa-home' },
+  { label: 'Wallet', to: '/wallet', icon: 'fa-solid fa-wallet' },
+  { label: 'Settings', to: '/settings', icon: 'fa-solid fa-cog' },
+]
+
+const navTabs = [
+  { label: 'Home', to: '/', icon: 'fa-solid fa-home' },
+  { label: 'Wallet', to: '/wallet', icon: 'fa-solid fa-wallet' },
+  { label: 'Settings', to: '/settings', icon: 'fa-solid fa-cog' },
+]
+
+watch(
+  () => route.path,
+  () => {
+    sidebarOpen.value = false
+  },
+)
+</script>

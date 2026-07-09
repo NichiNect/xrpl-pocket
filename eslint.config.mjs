@@ -40,6 +40,11 @@ export default [
     },
     rules: {
       'vue/multi-word-component-names': 'off',
+      'vue/require-default-prop': 'off',
+      'vue/max-attributes-per-line': ['warn', {
+        singleline: { max: 3 },
+        multiline: { max: 1 },
+      }],
     },
   },
 ]
