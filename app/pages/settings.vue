@@ -12,7 +12,7 @@ const {
   disconnect: disconnectWallet,
   isConnected,
 } = useWallet()
-const { available, currentNetwork, switchNetwork, connect } = useNetwork()
+const { available, currentNetwork, switchNetwork, connect, addCustomNetwork } = useNetwork()
 const settingsStore = useSettingsStore()
 
 const xamanApiKey = ref('')
@@ -276,7 +276,12 @@ async function handleWalletDisconnect() {
           />
           <div v-if="customError" class="text-xs text-danger">{{ customError }}</div>
           <div class="flex gap-2">
-            <BaseButton variant="ghost" block :disabled="customSaving" @click="showCustomForm = false">
+            <BaseButton
+              variant="ghost"
+              block
+              :disabled="customSaving"
+              @click="showCustomForm = false"
+            >
               Cancel
             </BaseButton>
             <BaseButton
@@ -348,10 +353,20 @@ async function handleWalletDisconnect() {
           {{ xamanError }}
         </div>
         <div class="flex gap-3">
-          <BaseButton variant="primary" :loading="xamanSaving" block @click="handleXamanSave">
+          <BaseButton
+            variant="primary"
+            :loading="xamanSaving"
+            block
+            @click="handleXamanSave"
+          >
             Save
           </BaseButton>
-          <BaseButton variant="outline" :loading="xamanTesting" block @click="handleXamanTest">
+          <BaseButton
+            variant="outline"
+            :loading="xamanTesting"
+            block
+            @click="handleXamanTest"
+          >
             Test Connection
           </BaseButton>
         </div>
@@ -382,7 +397,12 @@ async function handleWalletDisconnect() {
               <BaseButton variant="ghost" block @click="walletClearConfirm = false">
                 Cancel
               </BaseButton>
-              <BaseButton variant="danger" :loading="walletClearing" block @click="handleWalletDisconnect">
+              <BaseButton
+                variant="danger"
+                :loading="walletClearing"
+                block
+                @click="handleWalletDisconnect"
+              >
                 Confirm Disconnect
               </BaseButton>
             </div>

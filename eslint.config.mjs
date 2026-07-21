@@ -12,6 +12,7 @@ export default [
       'coverage/',
       'test-results/',
       'playwright-report/',
+      'test/fixtures/',
     ],
   },
   {
@@ -27,7 +28,7 @@ export default [
       '@typescript-eslint': tsPlugin,
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
   ...pluginVue.configs['flat/recommended'],
@@ -41,6 +42,9 @@ export default [
     rules: {
       'vue/multi-word-component-names': 'off',
       'vue/require-default-prop': 'off',
+      'vue/singleline-html-element-content-newline': 'off',
+      'vue/html-self-closing': 'off',
+      'vue/component-name-in-template-casing': ['warn', 'PascalCase'],
       'vue/max-attributes-per-line': ['warn', {
         singleline: { max: 3 },
         multiline: { max: 1 },

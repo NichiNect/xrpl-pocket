@@ -119,6 +119,41 @@ yarn build
 yarn preview
 ```
 
+## Testing
+
+```bash
+# Run all tests
+yarn test:run
+
+# Run tests in watch mode
+yarn test
+
+# Run with coverage
+npx vitest run --coverage
+```
+
+### Test Structure
+
+| Category | Location | Tests |
+|----------|----------|-------|
+| Unit | `test/unit/` | credential-detector, encryption |
+| Services | `test/services/` | account, transaction, wallet-service |
+| Stores | `test/stores/` | wallet, network, settings |
+| Components | `test/components/` | BaseButton, BaseInput, BaseCard, BaseBadge |
+
+### Linting
+
+```bash
+yarn lint
+yarn lint:fix
+```
+
+### Type Checking
+
+```bash
+yarn typecheck
+```
+
 ---
 
 # Documentation

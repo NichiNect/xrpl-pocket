@@ -1,3 +1,2 @@
-export class WalletService {
-  // Wallet business logic will be implemented later
-}
+export { WalletService } from './wallet-service'
+export type { WalletServiceStatus } from './wallet-service'

@@ -10,7 +10,7 @@ const { connect: connectNetwork, currentNetwork } = useNetwork()
 
 const destination = ref('')
 const amount = ref('')
-const destinationTag = ref<number | undefined>()
+const destinationTag = ref('')
 const memo = ref('')
 const error = ref('')
 const success = ref('')
@@ -70,8 +70,11 @@ async function handleSubmit() {
       Amount: drops,
     }
 
-    if (destinationTag.value !== undefined && !isNaN(destinationTag.value)) {
-      tx.DestinationTag = destinationTag.value
+    if (destinationTag.value) {
+      const tag = parseInt(destinationTag.value, 10)
+      if (!isNaN(tag)) {
+        tx.DestinationTag = tag
+      }
     }
 
     if (memo.value.trim()) {
@@ -91,7 +94,7 @@ async function handleSubmit() {
     success.value = `Payment of ${amount.value} XRP to ${destination.value.slice(0, 8)}... sent successfully!`
     amount.value = ''
     destination.value = ''
-    destinationTag.value = undefined
+    destinationTag.value = ''
     memo.value = ''
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Transaction failed'
@@ -136,7 +139,6 @@ function setMaxAmount() {
       <BaseInput
         v-model="destinationTag"
         label="Destination Tag (optional)"
-        type="number"
         placeholder="e.g. 12345"
         :disabled="submitting"
       />
