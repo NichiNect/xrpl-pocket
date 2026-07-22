@@ -2,20 +2,26 @@
 import { useWallet } from '~/composables/useWallet'
 import { useAccount } from '~/composables/useAccount'
 import { useNetwork } from '~/composables/useNetwork'
+import { isValidAddress } from 'xrpl'
+
+useHead({
+  title: 'Send XRP | XRPLPocket',
+})
 
 const router = useRouter()
 const { address, isConnected, signTransaction } = useWallet()
 const { fetchInfo, info } = useAccount()
 const { connect: connectNetwork, currentNetwork } = useNetwork()
+const toast = useToast()
 
 const destination = ref('')
 const amount = ref('')
 const destinationTag = ref('')
 const memo = ref('')
 const error = ref('')
-const success = ref('')
 const submitting = ref(false)
 const initialized = ref(false)
+const showConfirm = ref(false)
 
 onMounted(async () => {
   if (!isConnected.value || !address.value) {
@@ -49,16 +55,25 @@ const isAmountValid = computed(() => {
   return !isNaN(val) && val > 0 && val <= Number(availableBalance.value)
 })
 
+const isAddressValid = computed(() => {
+  const addr = destination.value.trim()
+  return addr.length > 0 && isValidAddress(addr)
+})
+
 const isFormValid = computed(() => {
-  return destination.value.trim().length > 0 && isAmountValid.value
+  return isAddressValid.value && isAmountValid.value
 })
 
 async function handleSubmit() {
   if (!address.value || !isFormValid.value) return
+  showConfirm.value = true
+}
 
-  submitting.value = true
+async function confirmSend() {
+  if (!address.value) return
+  showConfirm.value = false
+    submitting.value = true
   error.value = ''
-  success.value = ''
 
   try {
     const drops = Math.round(Number(amount.value) * 1_000_000).toString()
@@ -91,13 +106,13 @@ async function handleSubmit() {
     }
 
     await signTransaction(tx)
-    success.value = `Payment of ${amount.value} XRP to ${destination.value.slice(0, 8)}... sent successfully!`
+    toast.show(`Payment of ${amount.value} XRP to ${destination.value.slice(0, 8)}... sent successfully!`, 'success')
     amount.value = ''
     destination.value = ''
     destinationTag.value = ''
     memo.value = ''
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Transaction failed'
+    toast.show(err instanceof Error ? err.message : 'Transaction failed', 'error')
   } finally {
     submitting.value = false
   }
@@ -124,10 +139,6 @@ function setMaxAmount() {
       {{ error }}
     </div>
 
-    <div v-if="success" class="rounded-lg bg-success/10 px-4 py-3 text-sm text-success">
-      {{ success }}
-    </div>
-
     <form v-if="initialized" class="flex flex-col gap-4" @submit.prevent="handleSubmit">
       <BaseInput
         v-model="destination"
@@ -136,6 +147,10 @@ function setMaxAmount() {
         :disabled="submitting"
       />
 
+      <p v-if="destination && !isAddressValid" class="-mt-2 text-xs text-danger">
+        Invalid XRPL address
+      </p>
+
       <BaseInput
         v-model="destinationTag"
         label="Destination Tag (optional)"
@@ -143,11 +158,16 @@ function setMaxAmount() {
         :disabled="submitting"
       />
 
-      <div class="flex flex-col gap-1.5">
-        <div class="flex items-center justify-between">
-          <label class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
-            Amount (XRP)
-          </label>
+      <BaseInput
+        v-model="amount"
+        label="Amount (XRP)"
+        type="number"
+        step="0.000001"
+        placeholder="0.00"
+        :disabled="submitting"
+        :error="amount && !isAmountValid ? 'Insufficient balance' : undefined"
+      >
+        <template #label-end>
           <button
             type="button"
             class="text-xs font-medium text-primary hover:underline"
@@ -156,18 +176,8 @@ function setMaxAmount() {
           >
             Max: {{ availableBalance }}
           </button>
-        </div>
-        <input
-          v-model="amount"
-          type="number"
-          step="0.000001"
-          min="0"
-          placeholder="0.00"
-          class="rounded-lg border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-primary dark:bg-surface-dark dark:text-text-primary-dark dark:placeholder:text-text-muted-dark"
-          :class="amount && !isAmountValid ? 'border-danger' : 'border-border dark:border-border-dark'"
-          :disabled="submitting"
-        >
-      </div>
+        </template>
+      </BaseInput>
 
       <BaseInput
         v-model="memo"
@@ -199,4 +209,29 @@ function setMaxAmount() {
       <div class="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
     </div>
   </div>
+
+  <BaseModal v-model="showConfirm" title="Confirm Transaction">
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-text-secondary dark:text-text-secondary-dark">Destination</span>
+        <span class="font-mono text-text-primary dark:text-text-primary-dark">{{ destination }}</span>
+      </div>
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-text-secondary dark:text-text-secondary-dark">Amount</span>
+        <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ amount }} XRP</span>
+      </div>
+      <div v-if="destinationTag" class="flex items-center justify-between text-sm">
+        <span class="text-text-secondary dark:text-text-secondary-dark">Destination Tag</span>
+        <span class="text-text-primary dark:text-text-primary-dark">{{ destinationTag }}</span>
+      </div>
+      <div v-if="memo" class="flex items-center justify-between text-sm">
+        <span class="text-text-secondary dark:text-text-secondary-dark">Memo</span>
+        <span class="text-text-primary dark:text-text-primary-dark">{{ memo }}</span>
+      </div>
+      <div class="mt-4 flex gap-2">
+        <BaseButton variant="ghost" block @click="showConfirm = false">Cancel</BaseButton>
+        <BaseButton variant="primary" block :loading="submitting" @click="confirmSend">Confirm Send</BaseButton>
+      </div>
+    </div>
+  </BaseModal>
 </template>

@@ -2,6 +2,9 @@
 import { useWallet } from '~/composables/useWallet'
 import { useNetwork } from '~/composables/useNetwork'
 import { useAccount } from '~/composables/useAccount'
+import { TransactionService } from '~/services/transaction'
+import { isClientInitialized } from '~/services/network'
+import type { Transaction } from '~/types/transaction'
 import type { TokenItem } from '~/components/scaffold/dashboard/TokenList.vue'
 import type { NftItem } from '~/components/scaffold/dashboard/NftSummary.vue'
 import type { TransactionItem } from '~/components/scaffold/dashboard/RecentTransactions.vue'
@@ -19,12 +22,18 @@ const {
 } = useWallet()
 
 const { currentNetwork, connected: networkConnected, connect: networkConnect } = useNetwork()
+
+useHead({
+  title: 'Dashboard | XRPLPocket',
+})
 const { info: accountInfo, lines, fetchInfo, fetchLines, getNftCount } = useAccount()
 
 const loading = ref(true)
+const dashboardError = ref('')
 const tokens = ref<TokenItem[]>([])
 const nfts = ref<NftItem[]>([])
 const transactions = ref<TransactionItem[]>([])
+const retrying = ref(false)
 
 const quickActions: QuickAction[] = [
   { label: 'Send', icon: 'fa-solid fa-paper-plane', to: '/send' },
@@ -52,7 +61,9 @@ onMounted(async () => {
       await loadAccountData()
       await loadTrustLinesData()
       await loadNftData()
+      await loadTransactionsData()
     } catch (e) {
+      dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
       console.error('Failed to load dashboard data:', e)
     }
   }
@@ -104,10 +115,66 @@ async function loadNftData() {
     // nft count may fail
   }
 }
+
+function mapTransaction(tx: Transaction): TransactionItem {
+  return {
+    id: tx.hash,
+    hash: tx.hash,
+    type: 'payment',
+    status: tx.result === 'tesSUCCESS' ? 'confirmed' : tx.result.startsWith('tec') ? 'failed' : 'pending',
+    amount: tx.amount,
+    currency: tx.currency,
+    counterparty: tx.destination,
+    timestamp: tx.date,
+  }
+}
+
+async function loadTransactionsData() {
+  if (!address.value) return
+  if (!isClientInitialized()) return
+  try {
+    const result = await new TransactionService().getHistory({ account: address.value, limit: 5 })
+    transactions.value = result.transactions.slice(0, 5).map(mapTransaction)
+  } catch {
+    // silently fail for dashboard preview
+  }
+}
+
+async function retryLoad() {
+  if (!address.value) return
+  dashboardError.value = ''
+  retrying.value = true
+  try {
+    await networkConnect()
+    await loadAccountData()
+    await loadTrustLinesData()
+    await loadNftData()
+    await loadTransactionsData()
+  } catch (e) {
+    dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
+    console.error('Failed to load dashboard data:', e)
+  } finally {
+    retrying.value = false
+    loading.value = false
+  }
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-6 pb-6">
+    <div
+      v-if="dashboardError"
+      class="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
+    >
+      <div class="flex items-center justify-between">
+        <span>{{ dashboardError }}</span>
+        <BaseButton variant="ghost" size="sm" :loading="retrying" @click="retryLoad">
+          <FontAwesomeIcon icon="fa-solid fa-rotate" class="h-3.5 w-3.5" />
+          Retry
+        </BaseButton>
+      </div>
+    </div>
+
     <div class="flex flex-col gap-4 sm:grid sm:grid-cols-3 sm:gap-4">
       <div class="sm:col-span-2">
         <ScaffoldDashboardPortfolioCard

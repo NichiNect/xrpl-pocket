@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { useWallet } from '~/composables/useWallet'
 
+useHead({
+  title: 'Receive XRP | XRPLPocket',
+})
+
 const router = useRouter()
 const { address, isConnected } = useWallet()
 
 const copied = ref(false)
+const qrLoading = ref(true)
+const qrError = ref(false)
 
 onMounted(() => {
   if (!isConnected.value || !address.value) {
@@ -43,11 +49,18 @@ async function copyAddress() {
     <div class="flex flex-col items-center gap-6">
       <div class="flex items-center justify-center rounded-2xl bg-white p-4 shadow-sm">
         <img
-          v-if="qrCodeUrl"
+          v-show="qrCodeUrl && !qrError"
           :src="qrCodeUrl"
           alt="Wallet address QR code"
           class="h-64 w-64 rounded-lg"
+          :class="{ hidden: qrLoading }"
+          @load="qrLoading = false"
+          @error="qrError = true; qrLoading = false"
         >
+        <div v-if="qrLoading" class="h-64 w-64 animate-pulse rounded-lg bg-surface-alt" />
+        <div v-if="qrError" class="flex h-64 w-64 items-center justify-center rounded-lg bg-surface-alt">
+          <span class="text-sm text-text-muted">Could not load QR code</span>
+        </div>
       </div>
 
       <div class="w-full rounded-lg border border-border bg-surface p-4 dark:border-border-dark dark:bg-surface-dark">

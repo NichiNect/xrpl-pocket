@@ -5,6 +5,15 @@ import { useNetwork } from '~/composables/useNetwork'
 const route = useRoute()
 const router = useRouter()
 
+const pageTitle = computed(() => {
+  const hash = route.params.id as string
+  return `Transaction ${hash.slice(0, 8)}... | XRPLPocket`
+})
+
+useHead({
+  title: pageTitle,
+})
+
 const txHash = computed(() => route.params.id as string)
 const { details, loading, error, fetchDetails } = useTransaction()
 const { currentNetwork } = useNetwork()
@@ -44,6 +53,14 @@ function formatDate(dateStr: string) {
 function copyValue(value: string) {
   navigator.clipboard.writeText(value)
 }
+
+const statusClass = computed(() => {
+  if (!details.value) return ''
+  const r = details.value.result
+  if (r === 'tesSUCCESS') return 'text-success'
+  if (r.startsWith('tec')) return 'text-warning'
+  return 'text-danger'
+})
 </script>
 
 <template>
@@ -86,7 +103,7 @@ function copyValue(value: string) {
 
         <div class="flex items-center justify-between rounded-lg border border-border bg-surface p-4 dark:border-border-dark dark:bg-surface-dark">
           <span class="text-sm text-text-secondary dark:text-text-secondary-dark">Status</span>
-          <span class="text-sm font-medium text-success">{{ details.result }}</span>
+          <span class="text-sm font-medium" :class="statusClass">{{ details.result }}</span>
         </div>
 
         <div class="flex items-center justify-between rounded-lg border border-border bg-surface p-4 dark:border-border-dark dark:bg-surface-dark">

@@ -6,13 +6,13 @@ XRPLPocket is an open-source, client-side wallet for the XRP Ledger (XRPL). It i
 
 Unlike traditional web applications, XRPLPocket does **not** store user credentials on any server. All wallet operations are performed locally in the browser while communicating directly with XRPL RPC/WebSocket nodes.
 
-## ✨ Features
+## Features
 
-### Current Goals (MVP)
+### Current (MVP)
 
 - Non-custodial wallet
 - Direct communication with XRPL RPC/WebSocket
-- Secret Key wallet
+- Secret Key wallet (Ed25519, secp256k1)
 - Xaman wallet integration
 - Portfolio dashboard
 - Send & Receive XRP
@@ -20,9 +20,8 @@ Unlike traditional web applications, XRPLPocket does **not** store user credenti
 - Trust Lines
 - Responsive UI
 - Dark mode
-- Progressive enhancement
 
-### Planned Features
+### Planned
 
 - NFT support
 - XRPL DEX
@@ -36,33 +35,18 @@ Unlike traditional web applications, XRPLPocket does **not** store user credenti
 
 ---
 
-# Philosophy
-
-XRPLPocket follows several core principles:
-
-- Client-side first
-- Security by design
-- Modular architecture
-- Reusable components
-- AI-friendly development
-- Type-safe implementation
-- Mobile-first UI
-- Open-source mindset
-
----
-
 # Tech Stack
 
 | Category | Technology |
 |----------|------------|
 | Framework | Nuxt 4 |
 | Language | TypeScript |
-| Styling | Tailwind CSS |
+| Styling | Tailwind CSS 4 |
 | Icons | Font Awesome |
 | State Management | Pinia |
 | XRPL SDK | xrpl.js |
 | Storage | IndexedDB + Local Storage |
-| Package Manager | yarn |
+| Package Manager | npm |
 
 ---
 
@@ -70,16 +54,17 @@ XRPLPocket follows several core principles:
 
 ```text
 .
-├── .agents/
-├── .prompts/
-├── app/
-├── public/
-├── server/
-├── README.md
-└── package.json
+├── .agents/          # AI documentation
+├── .prompts/         # Implementation prompts
+├── .github/          # CI/CD workflows & templates
+├── app/              # Application source code
+├── public/           # Static assets
+├── server/           # Server routes (Nuxt)
+├── test/             # Test files
+├── LICENSE
+├── CONTRIBUTING.md
+└── README.md
 ```
-
-Detailed project documentation can be found inside the `.agents` directory.
 
 ---
 
@@ -88,45 +73,45 @@ Detailed project documentation can be found inside the `.agents` directory.
 ## Requirements
 
 - Node.js 22+
-- yarn
+- npm
 - Git
 
 ## Installation
 
 ```bash
-git clone https://github.com/<your-org>/xrpl-pocket.git
+git clone <repo-url>
 
 cd xrpl-pocket
 
-yarn install
+npm install --legacy-peer-deps
 ```
 
 ## Development
 
 ```bash
-yarn dev
+npm run dev
 ```
 
 ## Build
 
 ```bash
-yarn build
+npm run build
 ```
 
 ## Preview
 
 ```bash
-yarn preview
+npm run preview
 ```
 
 ## Testing
 
 ```bash
 # Run all tests
-yarn test:run
+npm run test:run
 
 # Run tests in watch mode
-yarn test
+npm test
 
 # Run with coverage
 npx vitest run --coverage
@@ -144,107 +129,38 @@ npx vitest run --coverage
 ### Linting
 
 ```bash
-yarn lint
-yarn lint:fix
+npm run lint
+npm run lint:fix
 ```
 
 ### Type Checking
 
 ```bash
-yarn typecheck
+npm run typecheck
 ```
 
 ---
 
 # Documentation
 
-Project documentation is separated into two categories.
+AI documentation lives in `.agents/`:
 
-## For Developers
-
-- README.md
-
-## For AI Agents
-
-```
-.agents/
-```
-
-Contains project architecture, coding standards, development workflow, and implementation guidelines.
-
----
-
-# AI-Assisted Development
-
-XRPLPocket is designed to work seamlessly with AI coding assistants.
-
-The repository includes:
-
-```
-.agents/
-```
-
-Project knowledge and development rules.
-
-```
-.prompts/
-```
-
-Step-by-step implementation prompts.
-
-This structure enables even lightweight AI models to understand the project consistently.
+- `PROJECT.md` — Project overview and entry point
+- `SKILLS.md` — AI development rules
+- `ARCHITECTURE.md` — Layered architecture
+- `COMPONENTS.md` — Component hierarchy and rules
+- `DESIGN_SYSTEM.md` — Visual design guidelines
+- `CODING_STYLE.md` — TypeScript and Vue conventions
+- `STATE_MANAGEMENT.md` — Pinia stores and persistence
+- `SERVICES.md` — Business logic architecture
+- `WALLET.md` — Wallet architecture
+- `ROADMAP.md` — Development roadmap
 
 ---
 
-# Development Workflow
+# Contributing
 
-Every new feature should follow this workflow:
-
-```
-Discussion
-
-↓
-
-Documentation
-
-↓
-
-Prompt
-
-↓
-
-Implementation
-
-↓
-
-Review
-
-↓
-
-Refactor
-
-↓
-
-Testing
-
-↓
-
-Commit
-```
-
-Documentation should always be updated before implementation.
-
----
-
-# Design Principles
-
-- Reusable components first
-- Composition over inheritance
-- Business logic outside Vue components
-- Strict TypeScript
-- No duplicated code
-- Mobile-first design
-- Accessibility whenever possible
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for guidelines.
 
 ---
 
@@ -258,48 +174,9 @@ Sensitive information remains on the user's device.
 
 ---
 
-# Contributing
-
-Contributions are welcome.
-
-Before creating a Pull Request, please read:
-
-- README.md
-- `.agents/PROJECT.md`
-- `.agents/SKILLS.md`
-
-More contribution guidelines will be available in `CONTRIBUTING.md`.
-
----
-
-# Roadmap
-
-Current development focuses on the following milestones:
-
-- Foundation
-- Design System
-- Wallet Core
-- Secret Wallet
-- Xaman Integration
-- Dashboard
-- Wallet Features
-- Advanced XRPL Features
-
-See `.agents/ROADMAP.md` for detailed planning.
-
----
-
 # License
 
-This project is released under the MIT License.
-
----
-
-# Acknowledgements
-
-Built on top of the XRP Ledger ecosystem.
-
-Special thanks to the open-source community and everyone contributing to XRPL.
+[MIT](LICENSE)
 
 ---
 

@@ -6,6 +6,10 @@ import { useAccount } from '~/composables/useAccount'
 import { useNetwork } from '~/composables/useNetwork'
 import type { PendingPayload } from '~/services/connector/xaman-connector'
 
+useHead({
+  title: 'Wallet | XRPLPocket',
+})
+
 const {
   status,
   account,

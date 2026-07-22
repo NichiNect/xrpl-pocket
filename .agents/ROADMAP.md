@@ -27,14 +27,17 @@ Do not skip phases unless absolutely necessary.
 
 | Phase | Status |
 |--------|--------|
-| Documentation | 🚧 In Progress |
-| Foundation | ⏳ Planned |
-| Design System | ⏳ Planned |
-| Wallet Core | ⏳ Planned |
-| Secret Wallet | ⏳ Planned |
-| Xaman Integration | ⏳ Planned |
-| Dashboard | ⏳ Planned |
-| Wallet Features | ⏳ Planned |
+| Documentation | ✅ Completed |
+| Foundation | ✅ Completed |
+| Design System | ✅ Completed |
+| Layout | ✅ Completed |
+| Wallet Core | ✅ Completed |
+| Secret Wallet | ✅ Completed |
+| Xaman Integration | ✅ Completed |
+| Dashboard | ✅ Completed |
+| Wallet Features | ✅ Completed |
+| Testing & Refactor | ✅ Completed |
+| Release Preparation | ✅ Completed |
 | Advanced XRPL Features | ⏳ Planned |
 
 ---
@@ -57,7 +60,7 @@ Deliverables:
 
 Status:
 
-Current phase.
+Completed.
 
 ---
 

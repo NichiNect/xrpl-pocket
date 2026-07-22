@@ -22,14 +22,6 @@ function removeToast(id: string) {
   emit('remove', id)
 }
 
-for (const toast of props.toasts) {
-  if (toast.duration !== 0) {
-    const ms = toast.duration ?? 3000
-    setTimeout(() => {
-      removeToast(toast.id)
-    }, ms)
-  }
-}
 </script>
 
 <template>

@@ -3,11 +3,16 @@ import { useWallet } from '~/composables/useWallet'
 import { useTrustLine } from '~/composables/useTrustLine'
 import { useNetwork } from '~/composables/useNetwork'
 
+useHead({
+  title: 'Trust Lines | XRPLPocket',
+})
+
 const router = useRouter()
 const { address, isConnected, getPublicKey, signTransaction } = useWallet()
 const { lines, loading, error, fetchLines, createLine, removeLine } = useTrustLine()
 const { connect: connectNetwork } = useNetwork()
 
+const toast = useToast()
 const initialized = ref(false)
 const initError = ref('')
 
@@ -17,7 +22,7 @@ const newIssuer = ref('')
 const newLimit = ref('')
 const newRipplingDisabled = ref(true)
 const addLoading = ref(false)
-const addError = ref('')
+const removingLine = ref<{ currency: string; account: string } | null>(null)
 
 onMounted(async () => {
   if (!isConnected.value || !address.value) {
@@ -36,7 +41,6 @@ onMounted(async () => {
 async function handleAdd() {
   if (!address.value || !getPublicKey()) return
   addLoading.value = true
-  addError.value = ''
   try {
     await createLine(address.value, getPublicKey()!, signTransaction, {
       currency: newCurrency.value.trim().toUpperCase(),
@@ -49,27 +53,35 @@ async function handleAdd() {
     newIssuer.value = ''
     newLimit.value = ''
     await fetchLines(address.value!)
+    toast.show('Trust line added successfully', 'success')
   } catch (err) {
-    addError.value = err instanceof Error ? err.message : 'Failed to add trust line'
+    toast.show(err instanceof Error ? err.message : 'Failed to add trust line', 'error')
   } finally {
     addLoading.value = false
   }
 }
 
 async function handleRemove(line: { currency: string; account: string }) {
-  if (!address.value || !getPublicKey()) return
-  if (!confirm(`Remove trust line to ${line.currency} (${line.account.slice(0, 8)}...)?`)) return
+  removingLine.value = line
+}
 
+async function confirmRemove() {
+  if (!address.value || !getPublicKey() || !removingLine.value) return
   try {
     await removeLine(address.value, getPublicKey()!, signTransaction, {
-      currency: line.currency,
-      issuer: line.account,
+      currency: removingLine.value.currency,
+      issuer: removingLine.value.account,
     })
     await fetchLines(address.value!)
+    removingLine.value = null
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Failed to remove'
-    alert(msg)
+    toast.show(err instanceof Error ? err.message : 'Failed to remove', 'error')
+    removingLine.value = null
   }
+}
+
+function cancelRemove() {
+  removingLine.value = null
 }
 
 function shortAddr(addr: string) {
@@ -134,7 +146,6 @@ function shortAddr(addr: string) {
           >
           No Ripple (default)
         </label>
-        <div v-if="addError" class="text-xs text-danger">{{ addError }}</div>
         <div class="flex gap-2">
           <BaseButton variant="ghost" block @click="showAddForm = false">
             Cancel
@@ -200,7 +211,14 @@ function shortAddr(addr: string) {
               Limit: {{ Number(line.limit).toLocaleString() }}
             </p>
           </div>
+          <template v-if="removingLine?.currency === line.currency && removingLine?.account === line.account">
+            <div class="flex items-center gap-1">
+              <BaseButton size="sm" variant="danger" @click="confirmRemove">Yes</BaseButton>
+              <BaseButton size="sm" variant="ghost" @click="cancelRemove">No</BaseButton>
+            </div>
+          </template>
           <button
+            v-else
             class="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-danger/10 hover:text-danger"
             @click="handleRemove(line)"
           >

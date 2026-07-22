@@ -4,6 +4,12 @@ import { useNetwork } from '~/composables/useNetwork'
 import { useSettingsStore } from '~/stores/settings'
 import { useNetworkStore } from '~/stores/network'
 
+const toast = useToast()
+
+useHead({
+  title: 'Settings | XRPLPocket',
+})
+
 const router = useRouter()
 const {
   saveXamanConfig,
@@ -19,13 +25,9 @@ const xamanApiKey = ref('')
 const xamanApiSecret = ref('')
 const xamanSaving = ref(false)
 const xamanTesting = ref(false)
-const xamanError = ref('')
-const xamanSuccess = ref('')
 const xamanConfigured = ref(false)
 
 const switchingNetwork = ref(false)
-const networkError = ref('')
-const networkSuccess = ref('')
 
 const showCustomForm = ref(false)
 const customName = ref('')
@@ -36,6 +38,7 @@ const customSaving = ref(false)
 
 const walletClearConfirm = ref(false)
 const walletClearing = ref(false)
+const removingNetworkId = ref<string | null>(null)
 
 onMounted(async () => {
   const config = await loadXamanConfig()
@@ -48,14 +51,12 @@ onMounted(async () => {
 
 async function handleXamanSave() {
   xamanSaving.value = true
-  xamanError.value = ''
-  xamanSuccess.value = ''
   try {
     await saveXamanConfig({ apiKey: xamanApiKey.value.trim(), apiSecret: xamanApiSecret.value.trim() })
     xamanConfigured.value = true
-    xamanSuccess.value = 'Xaman configuration saved'
+    toast.show('Xaman configuration saved', 'success')
   } catch (err) {
-    xamanError.value = err instanceof Error ? err.message : 'Failed to save'
+    toast.show(err instanceof Error ? err.message : 'Failed to save', 'error')
   } finally {
     xamanSaving.value = false
   }
@@ -63,15 +64,13 @@ async function handleXamanSave() {
 
 async function handleXamanTest() {
   xamanTesting.value = true
-  xamanError.value = ''
-  xamanSuccess.value = ''
   try {
     await saveXamanConfig({ apiKey: xamanApiKey.value.trim(), apiSecret: xamanApiSecret.value.trim() })
     await testXamanConnection()
     xamanConfigured.value = true
-    xamanSuccess.value = 'Connection successful – Xaman API credentials are valid'
+    toast.show('Connection successful – Xaman API credentials are valid', 'success')
   } catch (err) {
-    xamanError.value = err instanceof Error ? err.message : 'Test failed'
+    toast.show(err instanceof Error ? err.message : 'Test failed', 'error')
   } finally {
     xamanTesting.value = false
   }
@@ -79,13 +78,11 @@ async function handleXamanTest() {
 
 async function handleNetworkSwitch(networkId: string) {
   switchingNetwork.value = true
-  networkError.value = ''
-  networkSuccess.value = ''
   try {
     await switchNetwork(networkId)
-    networkSuccess.value = `Switched to ${networkId}`
+    toast.show(`Switched to ${networkId}`, 'success')
   } catch (err) {
-    networkError.value = err instanceof Error ? err.message : 'Failed to switch network'
+    toast.show(err instanceof Error ? err.message : 'Failed to switch network', 'error')
   } finally {
     switchingNetwork.value = false
   }
@@ -121,19 +118,31 @@ async function handleAddCustom() {
     customWsUrl.value = ''
     showCustomForm.value = false
   } catch (err) {
-    customError.value = err instanceof Error ? err.message : 'Failed to add network'
+    toast.show(err instanceof Error ? err.message : 'Failed to add network', 'error')
   } finally {
     customSaving.value = false
   }
 }
 
-async function handleRemoveNetwork(networkId: string) {
+function handleRemoveNetwork(networkId: string) {
+  removingNetworkId.value = networkId
+}
+
+async function confirmRemoveNetwork() {
+  if (!removingNetworkId.value) return
   try {
     const { removeNetwork } = useNetworkStore()
-    removeNetwork(networkId)
+    removeNetwork(removingNetworkId.value)
+    removingNetworkId.value = null
+    toast.show('Network removed', 'success')
   } catch (err) {
-    networkError.value = err instanceof Error ? err.message : 'Failed to remove network'
+    toast.show(err instanceof Error ? err.message : 'Failed to remove network', 'error')
+    removingNetworkId.value = null
   }
+}
+
+function cancelRemoveNetwork() {
+  removingNetworkId.value = null
 }
 
 async function handleWalletDisconnect() {
@@ -168,16 +177,20 @@ async function handleWalletDisconnect() {
           block
           @click="settingsStore.setTheme('light')"
         >
-          <FontAwesomeIcon icon="fa-solid fa-sun" class="h-4 w-4" />
-          Light
+          <div class="flex flex-col items-center">
+            <FontAwesomeIcon icon="fa-solid fa-sun" class="h-4 w-4" />
+            <span>Light</span>
+          </div>
         </BaseButton>
         <BaseButton
           :variant="settingsStore.theme === 'dark' ? 'primary' : 'outline'"
           block
           @click="settingsStore.setTheme('dark')"
         >
-          <FontAwesomeIcon icon="fa-solid fa-moon" class="h-4 w-4" />
-          Dark
+          <div class="flex flex-col items-center">
+            <FontAwesomeIcon icon="fa-solid fa-moon" class="h-4 w-4" />
+            <span>Dark</span>
+          </div>
         </BaseButton>
         <BaseButton
           :variant="settingsStore.theme === 'system' ? 'primary' : 'outline'"
@@ -225,8 +238,14 @@ async function handleWalletDisconnect() {
             >
               <FontAwesomeIcon icon="fa-solid fa-check" class="h-3 w-3 text-white" />
             </div>
+            <template v-if="removingNetworkId === network.id">
+              <div class="flex items-center gap-1">
+                <BaseButton size="sm" variant="danger" @click.stop="confirmRemoveNetwork">Yes</BaseButton>
+                <BaseButton size="sm" variant="ghost" @click.stop="cancelRemoveNetwork">No</BaseButton>
+              </div>
+            </template>
             <button
-              v-if="network.type === 'custom'"
+              v-else-if="network.type === 'custom'"
               class="flex h-7 w-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-danger/10 hover:text-danger"
               title="Remove network"
               @click.stop="handleRemoveNetwork(network.id)"
@@ -299,12 +318,6 @@ async function handleWalletDisconnect() {
         <div v-if="switchingNetwork" class="text-center text-sm text-text-muted">
           Connecting...
         </div>
-        <div v-if="networkError" class="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-          {{ networkError }}
-        </div>
-        <div v-if="networkSuccess" class="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
-          {{ networkSuccess }}
-        </div>
       </div>
     </BaseCard>
 
@@ -346,12 +359,6 @@ async function handleWalletDisconnect() {
           >apps.xumm.dev</a>.
           Copy the <strong>API Key</strong> and <strong>API Secret</strong> from your app settings.
         </p>
-        <div v-if="xamanSuccess" class="rounded-lg bg-success/10 px-3 py-2 text-sm text-success">
-          {{ xamanSuccess }}
-        </div>
-        <div v-if="xamanError" class="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
-          {{ xamanError }}
-        </div>
         <div class="flex gap-3">
           <BaseButton
             variant="primary"

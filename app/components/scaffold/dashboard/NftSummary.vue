@@ -34,7 +34,7 @@ withDefaults(defineProps<Props>(), {
       icon="fa-solid fa-image"
     />
 
-    <div v-else class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+    <div v-else class="grid grid-cols-3 gap-1 sm:grid-cols-3">
       <div
         v-for="nft in nfts"
         :key="nft.id"

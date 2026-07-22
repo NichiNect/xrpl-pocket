@@ -21,6 +21,10 @@ export function useTheme() {
     return prefersDark.value
   })
 
+  watchEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark.value)
+  })
+
   return {
     theme: computed(() => store.theme),
     isDark,

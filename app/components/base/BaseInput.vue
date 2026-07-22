@@ -32,9 +32,10 @@ function handleInput(event: Event) {
   <div class="flex flex-col gap-1.5">
     <label
       v-if="label"
-      class="text-sm font-medium text-text-primary dark:text-text-primary-dark"
+      class="flex items-center justify-between text-sm font-medium text-text-primary dark:text-text-primary-dark"
     >
-      {{ label }}
+      <span>{{ label }}</span>
+      <slot name="label-end" />
     </label>
     <input
       :type="type"

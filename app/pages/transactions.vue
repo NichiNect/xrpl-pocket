@@ -3,6 +3,10 @@ import { useWallet } from '~/composables/useWallet'
 import { useTransaction } from '~/composables/useTransaction'
 import { useNetwork } from '~/composables/useNetwork'
 
+useHead({
+  title: 'Transactions | XRPLPocket',
+})
+
 const router = useRouter()
 const { address, isConnected } = useWallet()
 const { transactions, loading, error, fetchHistory, fetchMore, hasMore } = useTransaction()
