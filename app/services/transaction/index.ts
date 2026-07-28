@@ -86,7 +86,7 @@ export class TransactionService {
       date: parseDate(result.date),
       type: result.TransactionType ?? 'Unknown',
       fee: result.Fee ? dropsToXrp(result.Fee) : '0',
-      result: (result.meta?.TransactionResult ?? 'tesSUCCESS').replace('tes', ''),
+      result: (result.meta?.TransactionResult ?? 'tesSUCCESS').replace('tes', '').replace('tec', '').replace('tef', ''),
       account: result.Account ?? '',
       destination: result.Destination,
       amount: amount?.value,

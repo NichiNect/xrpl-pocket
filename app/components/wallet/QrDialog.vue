@@ -14,14 +14,24 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
+const { copy } = useClipboard()
+const toast = useToast()
+const copied = ref(false)
+
 function onCancel() {
   emit('cancel')
   emit('update:modelValue', false)
 }
 
-function copyUrl() {
+async function copyUrl() {
   if (props.payload?.qrUrl) {
-    navigator.clipboard.writeText(props.payload.qrUrl)
+    const ok = await copy(props.payload.qrUrl)
+    if (ok) {
+      copied.value = true
+      setTimeout(() => { copied.value = false }, 2000)
+    } else {
+      toast.show('Failed to copy link', 'error')
+    }
   }
 }
 
@@ -72,7 +82,8 @@ const qrImageUrl = computed(() => props.payload?.qrPng ?? null)
           block
           @click="copyUrl"
         >
-          Copy Link
+          <FontAwesomeIcon :icon="copied ? 'fa-solid fa-check' : 'fa-solid fa-copy'" class="h-4 w-4" />
+          {{ copied ? 'Copied!' : 'Copy Link' }}
         </BaseButton>
         <BaseButton
           variant="danger"

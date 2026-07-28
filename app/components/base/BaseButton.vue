@@ -61,8 +61,6 @@ function handleClick(event: MouseEvent) {
       class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
     />
     <slot name="icon" />
-    <span v-if="!iconOnly">
-      <slot />
-    </span>
+    <slot v-if="!iconOnly" />
   </button>
 </template>

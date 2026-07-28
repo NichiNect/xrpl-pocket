@@ -19,6 +19,9 @@ const { details, loading, error, fetchDetails } = useTransaction()
 const { currentNetwork } = useNetwork()
 
 const initError = ref('')
+const { copy } = useClipboard()
+const toast = useToast()
+const copiedField = ref('')
 
 onMounted(async () => {
   if (!txHash.value) {
@@ -50,14 +53,20 @@ function formatDate(dateStr: string) {
   }
 }
 
-function copyValue(value: string) {
-  navigator.clipboard.writeText(value)
+async function copyValue(value: string, field: string) {
+  const ok = await copy(value)
+  if (ok) {
+    copiedField.value = field
+    setTimeout(() => { copiedField.value = '' }, 2000)
+  } else {
+    toast.show('Failed to copy', 'error')
+  }
 }
 
 const statusClass = computed(() => {
   if (!details.value) return ''
   const r = details.value.result
-  if (r === 'tesSUCCESS') return 'text-success'
+  if (r === 'SUCCESS') return 'text-success'
   if (r.startsWith('tec')) return 'text-warning'
   return 'text-danger'
 })
@@ -90,8 +99,8 @@ const statusClass = computed(() => {
           <span class="text-sm text-text-secondary dark:text-text-secondary-dark">Hash</span>
           <div class="flex items-center gap-2">
             <span class="font-mono text-sm text-text-primary dark:text-text-primary-dark">{{ details.hash.slice(0, 16) }}...</span>
-            <button class="text-text-muted hover:text-text-primary" @click="copyValue(details.hash)">
-              <FontAwesomeIcon icon="fa-solid fa-copy" class="h-3.5 w-3.5" />
+            <button class="text-text-muted hover:text-text-primary" @click="copyValue(details.hash, 'hash')">
+              <FontAwesomeIcon :icon="copiedField === 'hash' ? 'fa-solid fa-check' : 'fa-solid fa-copy'" class="h-3.5 w-3.5" :class="copiedField === 'hash' ? 'text-success' : ''" />
             </button>
           </div>
         </div>
@@ -115,8 +124,8 @@ const statusClass = computed(() => {
           <span class="text-sm text-text-secondary dark:text-text-secondary-dark">From</span>
           <div class="flex items-center gap-2">
             <span class="font-mono text-sm text-text-primary dark:text-text-primary-dark">{{ details.account.slice(0, 12) }}...</span>
-            <button class="text-text-muted hover:text-text-primary" @click="copyValue(details.account)">
-              <FontAwesomeIcon icon="fa-solid fa-copy" class="h-3.5 w-3.5" />
+            <button class="text-text-muted hover:text-text-primary" @click="copyValue(details.account, 'from')">
+              <FontAwesomeIcon :icon="copiedField === 'from' ? 'fa-solid fa-check' : 'fa-solid fa-copy'" class="h-3.5 w-3.5" :class="copiedField === 'from' ? 'text-success' : ''" />
             </button>
           </div>
         </div>
@@ -125,8 +134,8 @@ const statusClass = computed(() => {
           <span class="text-sm text-text-secondary dark:text-text-secondary-dark">To</span>
           <div class="flex items-center gap-2">
             <span class="font-mono text-sm text-text-primary dark:text-text-primary-dark">{{ details.destination.slice(0, 12) }}...</span>
-            <button class="text-text-muted hover:text-text-primary" @click="copyValue(details.destination)">
-              <FontAwesomeIcon icon="fa-solid fa-copy" class="h-3.5 w-3.5" />
+            <button class="text-text-muted hover:text-text-primary" @click="copyValue(details.destination, 'to')">
+              <FontAwesomeIcon :icon="copiedField === 'to' ? 'fa-solid fa-check' : 'fa-solid fa-copy'" class="h-3.5 w-3.5" :class="copiedField === 'to' ? 'text-success' : ''" />
             </button>
           </div>
         </div>
@@ -166,5 +175,12 @@ const statusClass = computed(() => {
         </a>
       </div>
     </template>
+
+    <BaseEmptyState
+      v-else-if="!loading && !details"
+      title="Transaction not found"
+      description="This transaction may not exist or failed to load."
+      icon="fa-solid fa-magnifying-glass"
+    />
   </div>
 </template>

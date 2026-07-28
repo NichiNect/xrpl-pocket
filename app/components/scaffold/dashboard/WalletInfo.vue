@@ -17,9 +17,19 @@ const emit = defineEmits<{
   copy: [value: string]
 }>()
 
-function handleCopy(value: string) {
-  navigator.clipboard.writeText(value)
-  emit('copy', value)
+const { copy } = useClipboard()
+const toast = useToast()
+const copied = ref(false)
+
+async function handleCopy(value: string) {
+  const ok = await copy(value)
+  if (ok) {
+    copied.value = true
+    emit('copy', value)
+    setTimeout(() => { copied.value = false }, 2000)
+  } else {
+    toast.show('Failed to copy', 'error')
+  }
 }
 </script>
 
@@ -41,7 +51,7 @@ function handleCopy(value: string) {
           class="text-xs font-medium text-primary hover:underline"
           @click="handleCopy(address)"
         >
-          Copy
+          {{ copied ? 'Copied!' : 'Copy' }}
         </button>
       </div>
       <p class="break-all font-mono text-xs text-text-primary dark:text-text-primary-dark">{{ address }}</p>

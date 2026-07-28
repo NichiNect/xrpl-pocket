@@ -5,7 +5,7 @@ interface Props {
   closeable?: boolean
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   closeable: true,
 })
 
@@ -33,8 +33,13 @@ onMounted(() => {
   document.addEventListener('keydown', onKeydown)
 })
 
+watch(() => props.modelValue, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
 })
 </script>
 

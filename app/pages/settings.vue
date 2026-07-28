@@ -197,7 +197,10 @@ async function handleWalletDisconnect() {
           block
           @click="settingsStore.setTheme('system')"
         >
-          System
+          <div class="flex flex-col items-center">
+            <FontAwesomeIcon icon="fa-solid fa-circle-half-stroke" class="h-4 w-4" />
+            <span>System</span>
+          </div>
         </BaseButton>
       </div>
     </BaseCard>

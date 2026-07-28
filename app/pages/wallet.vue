@@ -33,9 +33,25 @@ const { info: accountInfo, fetchInfo } = useAccount()
 const { connect: networkConnect } = useNetwork()
 
 const credentialInput = ref('')
+const showKey = ref(false)
 const error = ref('')
 const loading = ref(false)
 const detected = ref<CredentialInfo | null>(null)
+const addressCopied = ref(false)
+const { copy } = useClipboard()
+const toast = useToast()
+const router = useRouter()
+
+async function copyAddress() {
+  if (!address.value) return
+  const ok = await copy(address.value)
+  if (ok) {
+    addressCopied.value = true
+    setTimeout(() => { addressCopied.value = false }, 2000)
+  } else {
+    toast.show('Failed to copy', 'error')
+  }
+}
 
 const xamanPayload = ref<PendingPayload | null>(null)
 const xamanLoading = ref(false)
@@ -115,6 +131,7 @@ async function handleConnect() {
   try {
     await connect(detected.value!)
     await loadAccountInfo()
+    router.push('/')
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Failed to connect'
   } finally {
@@ -133,6 +150,7 @@ async function handleXamanConnect() {
     showQr.value = false
     xamanPayload.value = null
     await loadAccountInfo()
+    router.push('/')
   } catch (err) {
     xamanError.value = err instanceof Error ? err.message : 'Failed to connect with Xaman'
     showQr.value = false
@@ -229,9 +247,20 @@ const balanceXrp = computed(() => {
           </h3>
           <BaseInput
             v-model="credentialInput"
+            :type="showKey ? 'text' : 'password'"
             placeholder="Paste your seed or private key..."
             :error="error"
-          />
+          >
+            <template #label-end>
+              <button
+                type="button"
+                class="text-text-muted transition-colors hover:text-text-primary dark:text-text-muted-dark dark:hover:text-text-primary-dark"
+                @click="showKey = !showKey"
+              >
+                <FontAwesomeIcon :icon="showKey ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'" class="h-4 w-4" />
+              </button>
+            </template>
+          </BaseInput>
 
           <div
             v-if="detected"
@@ -335,9 +364,17 @@ const balanceXrp = computed(() => {
 
       <div class="flex flex-col gap-4">
         <div class="rounded-lg border border-border bg-surface p-4 dark:border-border-dark dark:bg-surface-dark">
-          <p class="mb-1 text-xs font-medium uppercase tracking-wider text-text-secondary dark:text-text-secondary-dark">
-            Address
-          </p>
+          <div class="mb-1 flex items-center justify-between">
+            <p class="text-xs font-medium uppercase tracking-wider text-text-secondary dark:text-text-secondary-dark">
+              Address
+            </p>
+            <button
+              class="text-xs font-medium text-primary hover:underline"
+              @click="copyAddress"
+            >
+              {{ addressCopied ? 'Copied!' : 'Copy' }}
+            </button>
+          </div>
           <p class="break-all font-mono text-sm text-text-primary dark:text-text-primary-dark">
             {{ address }}
           </p>
@@ -359,6 +396,12 @@ const balanceXrp = computed(() => {
           <div class="rounded-lg border border-border bg-surface p-3 dark:border-border-dark dark:bg-surface-dark">
             <p class="text-xs font-medium text-text-secondary dark:text-text-secondary-dark">Owner Count</p>
             <p class="mt-0.5 text-base font-bold text-text-primary dark:text-text-primary-dark">{{ accountInfo.ownerCount }}</p>
+          </div>
+        </div>
+        <div v-else class="grid grid-cols-2 gap-3">
+          <div v-for="i in 4" :key="i" class="rounded-lg border border-border bg-surface p-3 dark:border-border-dark dark:bg-surface-dark">
+            <div class="h-3 w-16 animate-pulse rounded bg-text-muted/20 dark:bg-text-muted-dark/20" />
+            <div class="mt-1.5 h-5 w-24 animate-pulse rounded bg-text-muted/20 dark:bg-text-muted-dark/20" />
           </div>
         </div>
 

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useWallet } from '~/composables/useWallet'
+import { useTheme } from '~/composables/useTheme'
+import QrcodeVue from 'qrcode.vue'
 
 useHead({
   title: 'Receive XRP | XRPLPocket',
@@ -7,10 +9,35 @@ useHead({
 
 const router = useRouter()
 const { address, isConnected } = useWallet()
+const { isDark } = useTheme()
+const { copy } = useClipboard()
+const toast = useToast()
 
 const copied = ref(false)
-const qrLoading = ref(true)
-const qrError = ref(false)
+const DEST_TAG_MAX = 4294967295
+const destinationTag = useLocalStorage('xrpl-pocket-dest-tag', '')
+
+const isDestTagValid = computed(() => {
+  if (!destinationTag.value) return true
+  const val = Number(destinationTag.value)
+  return !isNaN(val) && Number.isInteger(val) && val >= 0 && val <= DEST_TAG_MAX
+})
+
+const qrValue = computed(() => {
+  if (!address.value) return ''
+  if (destinationTag.value && isDestTagValid.value) {
+    return `ripple:${address.value}?dt=${destinationTag.value}`
+  }
+  return address.value
+})
+
+const copyText = computed(() => {
+  if (!address.value) return ''
+  if (destinationTag.value && isDestTagValid.value) {
+    return `${address.value}?dt=${destinationTag.value}`
+  }
+  return address.value
+})
 
 onMounted(() => {
   if (!isConnected.value || !address.value) {
@@ -18,19 +45,14 @@ onMounted(() => {
   }
 })
 
-const qrCodeUrl = computed(() => {
-  if (!address.value) return ''
-  return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(address.value)}`
-})
-
 async function copyAddress() {
-  if (!address.value) return
-  try {
-    await navigator.clipboard.writeText(address.value)
+  if (!copyText.value) return
+  const ok = await copy(copyText.value)
+  if (ok) {
     copied.value = true
     setTimeout(() => { copied.value = false }, 2000)
-  } catch {
-    // fallback
+  } else {
+    toast.show('Failed to copy address', 'error')
   }
 }
 </script>
@@ -47,20 +69,19 @@ async function copyAddress() {
     </div>
 
     <div class="flex flex-col items-center gap-6">
-      <div class="flex items-center justify-center rounded-2xl bg-white p-4 shadow-sm">
-        <img
-          v-show="qrCodeUrl && !qrError"
-          :src="qrCodeUrl"
-          alt="Wallet address QR code"
-          class="h-64 w-64 rounded-lg"
-          :class="{ hidden: qrLoading }"
-          @load="qrLoading = false"
-          @error="qrError = true; qrLoading = false"
-        >
-        <div v-if="qrLoading" class="h-64 w-64 animate-pulse rounded-lg bg-surface-alt" />
-        <div v-if="qrError" class="flex h-64 w-64 items-center justify-center rounded-lg bg-surface-alt">
-          <span class="text-sm text-text-muted">Could not load QR code</span>
-        </div>
+      <div
+        class="flex items-center justify-center rounded-2xl p-4 shadow-sm"
+        :class="isDark ? 'bg-gray-100' : 'bg-white'"
+      >
+        <QrcodeVue
+          v-if="address"
+          :value="qrValue"
+          :size="256"
+          level="H"
+          render-as="svg"
+          :background="isDark ? '#f3f4f6' : '#ffffff'"
+          :foreground="isDark ? '#111827' : '#000000'"
+        />
       </div>
 
       <div class="w-full rounded-lg border border-border bg-surface p-4 dark:border-border-dark dark:bg-surface-dark">
@@ -70,7 +91,18 @@ async function copyAddress() {
         <p class="break-all font-mono text-sm text-text-primary dark:text-text-primary-dark">
           {{ address }}
         </p>
+        <p v-if="destinationTag && isDestTagValid" class="mt-2 text-xs text-text-secondary dark:text-text-secondary-dark">
+          Tag: {{ destinationTag }}
+        </p>
       </div>
+
+      <BaseInput
+        v-model="destinationTag"
+        label="Destination Tag (optional)"
+        type="number"
+        placeholder="e.g. 12345"
+        :error="destinationTag && !isDestTagValid ? `Must be 0–${DEST_TAG_MAX}` : undefined"
+      />
 
       <div class="flex w-full gap-3">
         <BaseButton
@@ -87,9 +119,12 @@ async function copyAddress() {
       </div>
 
       <div class="rounded-lg border border-border bg-surface-alt/50 p-4 text-sm text-text-secondary dark:border-border-dark dark:bg-surface-alt-dark/50 dark:text-text-secondary-dark">
-        <p class="font-medium text-text-primary dark:text-text-primary-dark">
-          ⚠️ Always verify the full address
-        </p>
+        <div class="flex items-center gap-2">
+          <FontAwesomeIcon icon="fa-solid fa-triangle-exclamation" class="h-4 w-4 text-warning" />
+          <p class="font-medium text-text-primary dark:text-text-primary-dark">
+            Always verify the full address
+          </p>
+        </div>
         <p class="mt-1">
           Make sure the sender confirms the complete address matches before sending.
           XRP transactions cannot be reversed.

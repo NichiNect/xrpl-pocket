@@ -9,7 +9,6 @@ import type { TokenItem } from '~/components/scaffold/dashboard/TokenList.vue'
 import type { NftItem } from '~/components/scaffold/dashboard/NftSummary.vue'
 import type { TransactionItem } from '~/components/scaffold/dashboard/RecentTransactions.vue'
 import type { QuickAction } from '~/components/scaffold/dashboard/QuickActions.vue'
-import type { NetworkStatus } from '~/components/scaffold/dashboard/NetworkIndicator.vue'
 
 const {
   status: walletStatus,
@@ -22,6 +21,7 @@ const {
 } = useWallet()
 
 const { currentNetwork, connected: networkConnected, connect: networkConnect } = useNetwork()
+const router = useRouter()
 
 useHead({
   title: 'Dashboard | XRPLPocket',
@@ -36,15 +36,15 @@ const transactions = ref<TransactionItem[]>([])
 const retrying = ref(false)
 
 const quickActions: QuickAction[] = [
-  { label: 'Send', icon: 'fa-solid fa-paper-plane', to: '/send' },
-  { label: 'Receive', icon: 'fa-solid fa-circle-down', to: '/receive' },
-  { label: 'Transactions', icon: 'fa-solid fa-clock-rotate-left', to: '/transactions' },
-  { label: 'Trust Lines', icon: 'fa-solid fa-handshake', to: '/trust-lines' },
+  { label: 'Send', icon: 'fa-solid fa-paper-plane', to: '/send', color: 'info' },
+  { label: 'Receive', icon: 'fa-solid fa-circle-down', to: '/receive', color: 'success' },
+  { label: 'Transactions', icon: 'fa-solid fa-clock-rotate-left', to: '/transactions', color: 'danger' },
+  { label: 'Trust Lines', icon: 'fa-solid fa-handshake', to: '/trust-lines', color: 'warning' },
 ]
 
-const networkStatus = computed<NetworkStatus>(() => {
-  if (!currentNetwork.value) return 'disconnected'
-  return networkConnected ? 'connected' : 'connecting'
+const networkStatus = computed(() => {
+  if (!currentNetwork.value) return 'disconnected' as const
+  return networkConnected ? 'connected' as const : 'connecting' as const
 })
 
 const balanceXrp = computed(() => {
@@ -55,17 +55,22 @@ const balanceXrp = computed(() => {
 onMounted(async () => {
   await restoreSession()
 
-  if (isConnected.value && address.value) {
-    try {
-      await networkConnect()
-      await loadAccountData()
-      await loadTrustLinesData()
-      await loadNftData()
-      await loadTransactionsData()
-    } catch (e) {
-      dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
-      console.error('Failed to load dashboard data:', e)
-    }
+  if (!isConnected.value || !address.value) {
+    router.push('/wallet')
+    return
+  }
+
+  try {
+    await networkConnect()
+    await Promise.all([
+      loadAccountData(),
+      loadTrustLinesData(),
+      loadNftData(),
+      loadTransactionsData(),
+    ])
+  } catch (e) {
+    dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
+    console.error('Failed to load dashboard data:', e)
   }
 
   loading.value = false
@@ -133,7 +138,7 @@ async function loadTransactionsData() {
   if (!address.value) return
   if (!isClientInitialized()) return
   try {
-    const result = await new TransactionService().getHistory({ account: address.value, limit: 5 })
+    const result = await new TransactionService().getHistory({ account: address.value, limit: 6 })
     transactions.value = result.transactions.slice(0, 5).map(mapTransaction)
   } catch {
     // silently fail for dashboard preview
@@ -146,10 +151,12 @@ async function retryLoad() {
   retrying.value = true
   try {
     await networkConnect()
-    await loadAccountData()
-    await loadTrustLinesData()
-    await loadNftData()
-    await loadTransactionsData()
+    await Promise.all([
+      loadAccountData(),
+      loadTrustLinesData(),
+      loadNftData(),
+      loadTransactionsData(),
+    ])
   } catch (e) {
     dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
     console.error('Failed to load dashboard data:', e)
@@ -175,30 +182,23 @@ async function retryLoad() {
       </div>
     </div>
 
-    <div class="flex flex-col gap-4 sm:grid sm:grid-cols-3 sm:gap-4">
-      <div class="sm:col-span-2">
-        <ScaffoldDashboardPortfolioCard
-          :xrp-balance="balanceXrp"
-          :loading="loading || walletStatus === 'locked'"
-          :address="address"
-        >
-          <template #actions>
-            <ScaffoldDashboardQuickActions
-              v-if="isConnected"
-              :actions="quickActions"
-              class="mt-5"
-            />
-          </template>
-        </ScaffoldDashboardPortfolioCard>
-      </div>
-      <div class="sm:col-span-1">
-        <ScaffoldDashboardNetworkIndicator
-          :name="currentNetwork?.name ?? 'Unknown'"
-          :status="networkStatus"
-          :loading="loading"
-          class="h-full"
-        />
-      </div>
+    <div class="flex flex-col gap-4">
+      <ScaffoldDashboardPortfolioCard
+        :xrp-balance="balanceXrp"
+        :loading="loading || walletStatus === 'locked'"
+        :address="address"
+        :network-name="currentNetwork?.name ?? 'Unknown'"
+        :network-status="networkStatus"
+        :network-loading="loading"
+      >
+        <template #actions>
+          <ScaffoldDashboardQuickActions
+            v-if="isConnected"
+            :actions="quickActions"
+            class="mt-5"
+          />
+        </template>
+      </ScaffoldDashboardPortfolioCard>
     </div>
 
     <div class="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:gap-6">

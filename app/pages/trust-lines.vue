@@ -2,6 +2,7 @@
 import { useWallet } from '~/composables/useWallet'
 import { useTrustLine } from '~/composables/useTrustLine'
 import { useNetwork } from '~/composables/useNetwork'
+import { isValidAddress } from 'xrpl'
 
 useHead({
   title: 'Trust Lines | XRPLPocket',
@@ -22,7 +23,32 @@ const newIssuer = ref('')
 const newLimit = ref('')
 const newRipplingDisabled = ref(true)
 const addLoading = ref(false)
+const removeLoading = ref(false)
 const removingLine = ref<{ currency: string; account: string } | null>(null)
+
+const isIssuerValid = computed(() => {
+  if (!newIssuer.value) return true
+  return isValidAddress(newIssuer.value.trim())
+})
+
+const isCurrencyValid = computed(() => {
+  const val = newCurrency.value.trim()
+  if (!val) return true
+  if (val.length === 3) return true
+  if (val.length > 3 && val.length <= 40 && /^[0-9A-Fa-f]+$/.test(val)) return true
+  return false
+})
+
+const isDuplicateLine = computed(() => {
+  if (!newCurrency.value || !newIssuer.value) return false
+  return lines.value.some(
+    line => line.currency === newCurrency.value.trim().toUpperCase() && line.account === newIssuer.value.trim(),
+  )
+})
+
+const isAddFormValid = computed(() => {
+  return newCurrency.value.trim() && newIssuer.value.trim() && isIssuerValid.value && isCurrencyValid.value && !isDuplicateLine.value
+})
 
 onMounted(async () => {
   if (!isConnected.value || !address.value) {
@@ -39,7 +65,7 @@ onMounted(async () => {
 })
 
 async function handleAdd() {
-  if (!address.value || !getPublicKey()) return
+  if (!address.value || !getPublicKey() || !isAddFormValid.value) return
   addLoading.value = true
   try {
     await createLine(address.value, getPublicKey()!, signTransaction, {
@@ -67,6 +93,7 @@ async function handleRemove(line: { currency: string; account: string }) {
 
 async function confirmRemove() {
   if (!address.value || !getPublicKey() || !removingLine.value) return
+  removeLoading.value = true
   try {
     await removeLine(address.value, getPublicKey()!, signTransaction, {
       currency: removingLine.value.currency,
@@ -77,6 +104,8 @@ async function confirmRemove() {
   } catch (err) {
     toast.show(err instanceof Error ? err.message : 'Failed to remove', 'error')
     removingLine.value = null
+  } finally {
+    removeLoading.value = false
   }
 }
 
@@ -124,12 +153,14 @@ function shortAddr(addr: string) {
           label="Currency Code"
           placeholder="e.g. USD"
           :disabled="addLoading"
+          :error="newCurrency && !isCurrencyValid ? '3 uppercase letters, or 4-40 hex chars' : undefined"
         />
         <BaseInput
           v-model="newIssuer"
           label="Issuer Address"
           placeholder="rXXXXXXXXXXXX..."
           :disabled="addLoading"
+          :error="newIssuer && !isIssuerValid ? 'Invalid XRPL address' : undefined"
         />
         <BaseInput
           v-model="newLimit"
@@ -138,6 +169,9 @@ function shortAddr(addr: string) {
           placeholder="1000000000"
           :disabled="addLoading"
         />
+        <div v-if="isDuplicateLine" class="rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+          This trust line already exists.
+        </div>
         <label class="flex items-center gap-2 text-sm text-text-primary dark:text-text-primary-dark">
           <input
             v-model="newRipplingDisabled"
@@ -153,7 +187,7 @@ function shortAddr(addr: string) {
           <BaseButton
             type="submit"
             :loading="addLoading"
-            :disabled="!newCurrency.trim() || !newIssuer.trim()"
+            :disabled="!isAddFormValid"
             block
           >
             Add Trust Line
@@ -213,8 +247,8 @@ function shortAddr(addr: string) {
           </div>
           <template v-if="removingLine?.currency === line.currency && removingLine?.account === line.account">
             <div class="flex items-center gap-1">
-              <BaseButton size="sm" variant="danger" @click="confirmRemove">Yes</BaseButton>
-              <BaseButton size="sm" variant="ghost" @click="cancelRemove">No</BaseButton>
+              <BaseButton size="sm" variant="danger" :loading="removeLoading" @click="confirmRemove">Yes</BaseButton>
+              <BaseButton size="sm" variant="ghost" :disabled="removeLoading" @click="cancelRemove">No</BaseButton>
             </div>
           </template>
           <button

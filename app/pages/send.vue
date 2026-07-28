@@ -60,8 +60,16 @@ const isAddressValid = computed(() => {
   return addr.length > 0 && isValidAddress(addr)
 })
 
+const DEST_TAG_MAX = 4294967295
+
+const isDestinationTagValid = computed(() => {
+  if (!destinationTag.value) return true
+  const val = Number(destinationTag.value)
+  return !isNaN(val) && Number.isInteger(val) && val >= 0 && val <= DEST_TAG_MAX
+})
+
 const isFormValid = computed(() => {
-  return isAddressValid.value && isAmountValid.value
+  return isAddressValid.value && isAmountValid.value && isDestinationTagValid.value
 })
 
 async function handleSubmit() {
@@ -87,7 +95,7 @@ async function confirmSend() {
 
     if (destinationTag.value) {
       const tag = parseInt(destinationTag.value, 10)
-      if (!isNaN(tag)) {
+      if (!isNaN(tag) && tag >= 0 && tag <= DEST_TAG_MAX) {
         tx.DestinationTag = tag
       }
     }
@@ -154,8 +162,10 @@ function setMaxAmount() {
       <BaseInput
         v-model="destinationTag"
         label="Destination Tag (optional)"
+        type="number"
         placeholder="e.g. 12345"
         :disabled="submitting"
+        :error="destinationTag && !isDestinationTagValid ? `Must be 0–${DEST_TAG_MAX}` : undefined"
       />
 
       <BaseInput
@@ -191,6 +201,10 @@ function setMaxAmount() {
           <span class="text-text-secondary dark:text-text-secondary-dark">Network</span>
           <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ currentNetwork?.name ?? 'Unknown' }}</span>
         </div>
+        <div class="mt-2 flex items-center justify-between text-sm">
+          <span class="text-text-secondary dark:text-text-secondary-dark">Estimated Fee</span>
+          <span class="font-medium text-text-primary dark:text-text-primary-dark">0.000012 XRP</span>
+        </div>
       </div>
 
       <BaseButton
@@ -201,7 +215,7 @@ function setMaxAmount() {
         size="lg"
       >
         <FontAwesomeIcon icon="fa-solid fa-paper-plane" class="h-4 w-4" />
-        Send {{ amount || '0' }} XRP
+        Send {{ amount ? `${amount} XRP` : 'XRP' }}
       </BaseButton>
     </form>
 

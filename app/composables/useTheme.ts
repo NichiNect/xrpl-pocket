@@ -7,12 +7,13 @@ export function useTheme() {
   onMounted(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
     prefersDark.value = mq.matches
-    mq.addEventListener('change', (e) => {
+    const handler = (e: MediaQueryListEvent) => {
       prefersDark.value = e.matches
-    })
-    return () => {
-      mq.removeEventListener('change', () => {})
     }
+    mq.addEventListener('change', handler)
+    onUnmounted(() => {
+      mq.removeEventListener('change', handler)
+    })
   })
 
   const isDark = computed(() => {
