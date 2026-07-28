@@ -17,26 +17,37 @@ interface Props {
   transactions: TransactionItem[]
   loading?: boolean
   maxItems?: number
+  networkType?: 'mainnet' | 'testnet' | 'devnet'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   loading: false,
   maxItems: 5,
+  networkType: 'mainnet',
 })
 
-const typeConfig: Record<TransactionType, { icon: string; label: string }> = {
-  payment: { icon: 'fa-solid fa-paper-plane', label: 'Payment' },
-  exchange: { icon: 'fa-solid fa-arrows-rotate', label: 'Exchange' },
-  mint: { icon: 'fa-solid fa-gem', label: 'Mint' },
-  burn: { icon: 'fa-solid fa-fire', label: 'Burn' },
-  offer: { icon: 'fa-solid fa-handshake', label: 'Offer' },
-  other: { icon: 'fa-solid fa-circle', label: 'Transaction' },
+const txExplorerUrl = (hash: string) => {
+  const base = props.networkType === 'mainnet'
+    ? 'https://xrpscan.com'
+    : props.networkType === 'testnet'
+      ? 'https://testnet.xrpscan.com'
+      : 'https://xrpscan.com'
+  return `${base}/tx/${hash}`
 }
 
-const statusColor: Record<TransactionStatus, string> = {
-  pending: 'text-warning',
-  confirmed: 'text-success',
-  failed: 'text-danger',
+const typeConfig: Record<TransactionType, { icon: string; label: string; bgClass: string; textClass: string }> = {
+  payment: { icon: 'fa-solid fa-arrow-right', label: 'Payment', bgClass: 'bg-info/15', textClass: 'text-info' },
+  exchange: { icon: 'fa-solid fa-arrows-rotate', label: 'Exchange', bgClass: 'bg-primary/15', textClass: 'text-primary' },
+  mint: { icon: 'fa-solid fa-gem', label: 'Mint', bgClass: 'bg-success/15', textClass: 'text-success' },
+  burn: { icon: 'fa-solid fa-fire', label: 'Burn', bgClass: 'bg-danger/15', textClass: 'text-danger' },
+  offer: { icon: 'fa-solid fa-handshake', label: 'Offer', bgClass: 'bg-secondary/15', textClass: 'text-secondary' },
+  other: { icon: 'fa-solid fa-circle', label: 'Transaction', bgClass: 'bg-text-muted/15 dark:bg-text-muted-dark/15', textClass: 'text-text-secondary dark:text-text-secondary-dark' },
+}
+
+const statusConfig: Record<TransactionStatus, { label: string; variant: 'success' | 'warning' | 'danger' }> = {
+  pending: { label: 'Pending', variant: 'warning' },
+  confirmed: { label: 'Confirmed', variant: 'success' },
+  failed: { label: 'Failed', variant: 'danger' },
 }
 
 const visible = computed(() => props.transactions.slice(0, props.maxItems))
@@ -74,19 +85,23 @@ const visible = computed(() => props.transactions.slice(0, props.maxItems))
     />
 
     <div v-else class="flex flex-col divide-y divide-border dark:divide-border-dark">
-      <div
+      <a
         v-for="tx in visible"
         :key="tx.id"
-        class="flex items-center gap-3 py-2.5"
+        :href="tx.hash ? txExplorerUrl(tx.hash) : undefined"
+        :target="tx.hash ? '_blank' : undefined"
+        :rel="tx.hash ? 'noopener noreferrer' : undefined"
+        class="flex items-center gap-3 py-2.5 transition-colors hover:bg-surface-alt dark:hover:bg-surface-alt-dark"
+        :class="tx.hash ? 'cursor-pointer' : 'cursor-default'"
       >
         <div
           class="flex h-8 w-8 items-center justify-center rounded-full"
-          :class="tx.type === 'payment' ? 'bg-danger/10' : 'bg-surface-alt dark:bg-surface-alt-dark'"
+          :class="typeConfig[tx.type].bgClass"
         >
           <FontAwesomeIcon
             :icon="typeConfig[tx.type].icon"
             class="h-3.5 w-3.5"
-            :class="tx.type === 'payment' ? 'text-danger' : 'text-text-secondary dark:text-text-secondary-dark'"
+            :class="typeConfig[tx.type].textClass"
           />
         </div>
         <div class="flex min-w-0 flex-1 flex-col">
@@ -95,22 +110,27 @@ const visible = computed(() => props.transactions.slice(0, props.maxItems))
           </span>
           <div class="flex items-center gap-2 text-xs text-text-muted dark:text-text-muted-dark">
             <span>{{ tx.timestamp }}</span>
-            <span
-              v-if="tx.status !== 'confirmed'"
-              class="font-medium"
-              :class="statusColor[tx.status]"
-            >
-              {{ tx.status }}
-            </span>
           </div>
         </div>
-        <div
-          v-if="tx.amount"
-          class="text-right text-sm font-medium text-text-primary dark:text-text-primary-dark"
-        >
-          {{ tx.amount }} {{ tx.currency ?? '' }}
+        <div class="flex flex-col items-end gap-1">
+          <div class="flex items-center gap-1.5">
+            <div
+              v-if="tx.amount"
+              class="text-sm font-medium text-text-primary dark:text-text-primary-dark"
+            >
+              {{ tx.amount }} {{ tx.currency ?? '' }}
+            </div>
+            <FontAwesomeIcon
+              v-if="tx.hash"
+              icon="fa-solid fa-arrow-up-right-from-square"
+              class="h-2.5 w-2.5 text-text-muted flex-shrink-0"
+            />
+          </div>
+          <BaseBadge :variant="statusConfig[tx.status].variant" size="sm">
+            {{ statusConfig[tx.status].label }}
+          </BaseBadge>
         </div>
-      </div>
+      </a>
     </div>
   </div>
 </template>

@@ -122,11 +122,23 @@ async function loadNftData() {
 }
 
 function mapTransaction(tx: Transaction): TransactionItem {
+  const typeMap: Record<string, TransactionItem['type']> = {
+    Payment: 'payment',
+    TrustSet: 'offer',
+    AccountSet: 'other',
+    OfferCreate: 'exchange',
+    OfferCancel: 'exchange',
+    NFTokenMint: 'mint',
+    NFTokenBurn: 'burn',
+    NFTokenCreateOffer: 'offer',
+    NFTokenAcceptOffer: 'offer',
+    NFTokenCancelOffer: 'offer',
+  }
   return {
     id: tx.hash,
     hash: tx.hash,
-    type: 'payment',
-    status: tx.result === 'tesSUCCESS' ? 'confirmed' : tx.result.startsWith('tec') ? 'failed' : 'pending',
+    type: typeMap[tx.type] ?? 'other',
+    status: tx.result === 'SUCCESS' ? 'confirmed' : tx.result.startsWith('tec') ? 'failed' : 'pending',
     amount: tx.amount,
     currency: tx.currency,
     counterparty: tx.destination,
@@ -221,6 +233,7 @@ async function retryLoad() {
           <ScaffoldDashboardRecentTransactions
             :transactions="transactions"
             :loading="loading"
+            :network-type="currentNetwork?.type"
           />
         </BaseCard>
       </div>

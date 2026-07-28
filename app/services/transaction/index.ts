@@ -29,15 +29,19 @@ export class TransactionService {
   async getHistory(request: TransactionRequest): Promise<TransactionResponse> {
     const client = getClient()
 
-    const response = await client.request({
+    const params: Record<string, unknown> = {
       command: 'account_tx',
       account: request.account,
       ledger_index_min: request.ledgerIndexMin ?? -1,
       ledger_index_max: request.ledgerIndexMax ?? -1,
       limit: request.limit ?? 20,
-      marker: request.marker,
       forward: request.forward ?? false,
-    })
+    }
+    if (request.marker) {
+      params.marker = request.marker
+    }
+
+    const response = await client.request(params)
 
     const result = (response as any).result
     const transactions: Transaction[] = (result.transactions ?? []).map((txWrapper: any) => {

@@ -10,10 +10,19 @@ useHead({
 const router = useRouter()
 const { address, isConnected } = useWallet()
 const { transactions, loading, error, fetchHistory, fetchMore, hasMore } = useTransaction()
-const { connect: connectNetwork } = useNetwork()
+const { currentNetwork, connect: connectNetwork } = useNetwork()
 
 const initialized = ref(false)
 const initError = ref('')
+
+const txExplorerUrl = (hash: string) => {
+  const base = currentNetwork.value?.type === 'mainnet'
+    ? 'https://xrpscan.com'
+    : currentNetwork.value?.type === 'testnet'
+      ? 'https://testnet.xrpscan.com'
+      : 'https://xrpscan.com'
+  return `${base}/tx/${hash}`
+}
 
 onMounted(async () => {
   if (!isConnected.value || !address.value) {
@@ -44,10 +53,29 @@ const transactionIcon = (type: string) => {
   return icons[type] ?? 'fa-solid fa-circle'
 }
 
-const transactionColor = (result: string) => {
-  if (result === 'SUCCESS') return 'text-success'
-  if (result.startsWith('tec')) return 'text-warning'
-  return 'text-danger'
+const typeColor: Record<string, { bg: string; text: string }> = {
+  Payment: { bg: 'bg-info/15', text: 'text-info' },
+  TrustSet: { bg: 'bg-secondary/15', text: 'text-secondary' },
+  AccountSet: { bg: 'bg-text-muted/15 dark:bg-text-muted-dark/15', text: 'text-text-secondary dark:text-text-secondary-dark' },
+  OfferCreate: { bg: 'bg-primary/15', text: 'text-primary' },
+  OfferCancel: { bg: 'bg-primary/15', text: 'text-primary' },
+  NFTokenMint: { bg: 'bg-success/15', text: 'text-success' },
+  NFTokenBurn: { bg: 'bg-danger/15', text: 'text-danger' },
+  NFTokenCreateOffer: { bg: 'bg-secondary/15', text: 'text-secondary' },
+  NFTokenAcceptOffer: { bg: 'bg-success/15', text: 'text-success' },
+  NFTokenCancelOffer: { bg: 'bg-warning/15', text: 'text-warning' },
+}
+
+const typeFallback = { bg: 'bg-text-muted/15 dark:bg-text-muted-dark/15', text: 'text-text-secondary dark:text-text-secondary-dark' }
+
+const statusBadge = (result: string) => {
+  if (result === 'SUCCESS') return { variant: 'success' as const, label: 'Success' }
+  if (result.startsWith('tec')) return { variant: 'warning' as const, label: result }
+  return { variant: 'danger' as const, label: result }
+}
+
+const typeLabel = (type: string) => {
+  return type.replace(/([A-Z])/g, ' $1').trim()
 }
 
 function formatDate(dateStr: string) {
@@ -101,43 +129,49 @@ function shortHash(hash: string) {
     </template>
 
     <template v-else>
-      <NuxtLink
+      <a
         v-for="tx in transactions"
         :key="tx.hash"
-        :to="`/transactions/${tx.hash}`"
-        class="flex items-center gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-alt dark:border-border-dark dark:bg-surface-dark dark:hover:bg-surface-alt-dark"
+        :href="txExplorerUrl(tx.hash)"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-alt dark:border-border-dark dark:bg-surface-dark dark:hover:bg-surface-alt-dark"
       >
-        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+        <div
+          class="flex h-10 w-10 items-center justify-center rounded-full"
+          :class="(typeColor[tx.type] ?? typeFallback).bg"
+        >
           <FontAwesomeIcon
             :icon="transactionIcon(tx.type)"
-            class="h-4 w-4 text-primary"
+            class="h-4 w-4"
+            :class="(typeColor[tx.type] ?? typeFallback).text"
           />
         </div>
-        <div class="flex flex-1 flex-col gap-0.5 overflow-hidden">
+        <div class="flex flex-1 flex-col gap-1 overflow-hidden">
           <div class="flex items-center gap-2">
             <span class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
-              {{ tx.type === 'Payment' ? (tx.destination ? `To ${tx.destination.slice(0, 8)}...` : 'Payment') : tx.type }}
+              {{ tx.type === 'Payment' ? (tx.destination ? `To ${tx.destination.slice(0, 8)}...` : 'Payment') : typeLabel(tx.type) }}
             </span>
-            <span
-              class="text-xs font-medium"
-              :class="transactionColor(tx.result)"
-            >
-              {{ tx.result }}
-            </span>
+            <BaseBadge :variant="statusBadge(tx.result).variant" size="sm">
+              {{ statusBadge(tx.result).label }}
+            </BaseBadge>
           </div>
           <span class="truncate text-xs text-text-muted dark:text-text-muted-dark">
             {{ formatDate(tx.date) }} · {{ shortHash(tx.hash) }}
           </span>
         </div>
-        <div class="text-right">
-          <p class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
-            {{ tx.amount ? `${tx.amount} ${tx.currency ?? 'XRP'}` : '' }}
-          </p>
-          <p class="text-xs text-text-muted">
-            {{ tx.fee }} fee
-          </p>
+        <div class="flex items-center gap-2 text-right">
+          <div>
+            <p class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
+              {{ tx.amount ? `${tx.amount} ${tx.currency ?? 'XRP'}` : '' }}
+            </p>
+            <p class="text-xs text-text-muted">
+              {{ tx.fee }} XRP
+            </p>
+          </div>
+          <FontAwesomeIcon icon="fa-solid fa-arrow-up-right-from-square" class="h-3 w-3 text-text-muted flex-shrink-0" />
         </div>
-      </NuxtLink>
+      </a>
 
       <div v-if="hasMore" class="flex justify-center">
         <BaseButton
