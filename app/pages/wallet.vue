@@ -147,8 +147,8 @@ async function handleXamanConnect() {
     xamanPayload.value = payload
     showQr.value = true
     await connectXaman()
-    showQr.value = false
     xamanPayload.value = null
+    showQr.value = false
     await loadAccountInfo()
     router.push('/')
   } catch (err) {
@@ -254,6 +254,7 @@ const balanceXrp = computed(() => {
             <template #label-end>
               <button
                 type="button"
+                :aria-label="showKey ? 'Hide credential' : 'Show credential'"
                 class="text-text-muted transition-colors hover:text-text-primary dark:text-text-muted-dark dark:hover:text-text-primary-dark"
                 @click="showKey = !showKey"
               >

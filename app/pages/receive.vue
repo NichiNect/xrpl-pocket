@@ -26,10 +26,13 @@ const isDestTagValid = computed(() => {
 const qrValue = computed(() => {
   if (!address.value) return ''
   if (destinationTag.value && isDestTagValid.value) {
-    return `ripple:${address.value}?dt=${destinationTag.value}`
+    return `xrpl:${address.value}?dt=${destinationTag.value}`
   }
   return address.value
 })
+
+const qrBackground = computed(() => isDark.value ? '#1e293b' : '#ffffff')
+const qrForeground = computed(() => isDark.value ? '#f8fafc' : '#0f172a')
 
 const copyText = computed(() => {
   if (!address.value) return ''
@@ -70,8 +73,7 @@ async function copyAddress() {
 
     <div class="flex flex-col items-center gap-6">
       <div
-        class="flex items-center justify-center rounded-2xl p-4 shadow-sm"
-        :class="isDark ? 'bg-gray-100' : 'bg-white'"
+        class="flex items-center justify-center rounded-2xl bg-surface p-4 shadow-sm dark:bg-surface-dark"
       >
         <QrcodeVue
           v-if="address"
@@ -79,8 +81,8 @@ async function copyAddress() {
           :size="256"
           level="H"
           render-as="svg"
-          :background="isDark ? '#f3f4f6' : '#ffffff'"
-          :foreground="isDark ? '#111827' : '#000000'"
+          :background="qrBackground"
+          :foreground="qrForeground"
         />
       </div>
 

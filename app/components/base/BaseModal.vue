@@ -13,6 +13,9 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
 }>()
 
+const dialogRef = ref<HTMLDivElement | null>(null)
+let previousFocus: HTMLElement | null = null
+
 function close() {
   emit('update:modelValue', false)
 }
@@ -27,14 +30,41 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     close()
   }
+  if (event.key === 'Tab' && dialogRef.value) {
+    const focusable = dialogRef.value.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    )
+    if (focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 }
-
-onMounted(() => {
-  document.addEventListener('keydown', onKeydown)
-})
 
 watch(() => props.modelValue, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
+  if (open) {
+    previousFocus = document.activeElement as HTMLElement
+    nextTick(() => {
+      const firstFocusable = dialogRef.value?.querySelector<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      )
+      firstFocusable?.focus()
+    })
+  } else if (previousFocus) {
+    previousFocus.focus()
+    previousFocus = null
+  }
+})
+
+onMounted(() => {
+  document.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
@@ -64,6 +94,10 @@ onUnmounted(() => {
         >
           <div
             v-if="modelValue"
+            ref="dialogRef"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="title ?? 'Dialog'"
             class="w-full max-w-md rounded-xl bg-surface p-6 shadow-xl dark:bg-surface-dark"
           >
             <div
@@ -78,6 +112,7 @@ onUnmounted(() => {
               </h2>
               <button
                 v-if="closeable"
+                aria-label="Close dialog"
                 class="ml-auto text-text-muted transition-colors hover:text-text-primary dark:text-text-muted-dark dark:hover:text-text-primary-dark"
                 @click="close"
               >

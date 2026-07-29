@@ -93,7 +93,7 @@ describe('TransactionService', () => {
     expect(tx.date).toBe(expectedDate)
     expect(tx.ledgerIndex).toBe(100)
     expect(tx.fee).toBe('0.000010')
-    expect(tx.result).toBe('SUCCESS')
+    expect(tx.result).toBe('tesSUCCESS')
   })
 
   it('getHistory parses Amount as XRP drops correctly', async () => {
@@ -146,7 +146,7 @@ describe('TransactionService', () => {
     const result = await service.getDetails('txHash1')
 
     expect(result.fee).toBe('0.000010')
-    expect(result.result).toBe('SUCCESS')
+    expect(result.result).toBe('tesSUCCESS')
     expect(result.amount).toBe('1.000000')
     expect(result.currency).toBe('XRP')
     expect(result.date).toBe('Unknown')
@@ -187,5 +187,71 @@ describe('TransactionService', () => {
 
     expect(transactions).toHaveLength(1)
     expect(transactions[0].hash).toBe('txHash1')
+  })
+
+  it('getHistory preserves tec result prefix', async () => {
+    mockRequest.mockImplementation(async (req: any) => {
+      if (req.command === 'account_tx') {
+        return {
+          result: {
+            transactions: [
+              {
+                tx: {
+                  TransactionType: 'Payment',
+                  Account: 'rSender',
+                  Destination: 'rReceiver',
+                  Amount: '1000000',
+                  Fee: '10',
+                  hash: 'txHashTec',
+                },
+                meta: { TransactionResult: 'tecUNFUNDED_PAYMENT' },
+                ledger_index: 100,
+                date: 700000000,
+              },
+            ],
+            marker: null,
+            ledger_index_min: 100,
+            ledger_index_max: 200,
+          },
+        }
+      }
+      return { result: {} }
+    })
+
+    const result = await service.getHistory({ account: TEST_ADDRESS })
+    expect(result.transactions[0].result).toBe('tecUNFUNDED_PAYMENT')
+  })
+
+  it('getHistory preserves tef result prefix', async () => {
+    mockRequest.mockImplementation(async (req: any) => {
+      if (req.command === 'account_tx') {
+        return {
+          result: {
+            transactions: [
+              {
+                tx: {
+                  TransactionType: 'Payment',
+                  Account: 'rSender',
+                  Destination: 'rReceiver',
+                  Amount: '1000000',
+                  Fee: '10',
+                  hash: 'txHashTef',
+                },
+                meta: { TransactionResult: 'tefPAST_SEQ' },
+                ledger_index: 100,
+                date: 700000000,
+              },
+            ],
+            marker: null,
+            ledger_index_min: 100,
+            ledger_index_max: 200,
+          },
+        }
+      }
+      return { result: {} }
+    })
+
+    const result = await service.getHistory({ account: TEST_ADDRESS })
+    expect(result.transactions[0].result).toBe('tefPAST_SEQ')
   })
 })

@@ -25,6 +25,7 @@ const newRipplingDisabled = ref(true)
 const addLoading = ref(false)
 const removeLoading = ref(false)
 const removingLine = ref<{ currency: string; account: string } | null>(null)
+const showRemoveModal = ref(false)
 
 const isIssuerValid = computed(() => {
   if (!newIssuer.value) return true
@@ -89,6 +90,7 @@ async function handleAdd() {
 
 async function handleRemove(line: { currency: string; account: string }) {
   removingLine.value = line
+  showRemoveModal.value = true
 }
 
 async function confirmRemove() {
@@ -245,14 +247,7 @@ function shortAddr(addr: string) {
               Limit: {{ Number(line.limit).toLocaleString() }}
             </p>
           </div>
-          <template v-if="removingLine?.currency === line.currency && removingLine?.account === line.account">
-            <div class="flex items-center gap-1">
-              <BaseButton size="sm" variant="danger" :loading="removeLoading" @click="confirmRemove">Yes</BaseButton>
-              <BaseButton size="sm" variant="ghost" :disabled="removeLoading" @click="cancelRemove">No</BaseButton>
-            </div>
-          </template>
           <button
-            v-else
             class="flex h-8 w-8 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-danger/10 hover:text-danger"
             @click="handleRemove(line)"
           >
@@ -261,5 +256,20 @@ function shortAddr(addr: string) {
         </div>
       </div>
     </template>
+
+    <BaseModal v-model="showRemoveModal" title="Remove Trust Line">
+      <div class="flex flex-col gap-4">
+        <p class="text-sm text-text-secondary dark:text-text-secondary-dark">
+          Are you sure you want to remove the trust line for
+          <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ removingLine?.currency }}</span>
+          issued by
+          <span class="font-mono text-text-primary dark:text-text-primary-dark">{{ removingLine ? shortAddr(removingLine.account) : '' }}</span>?
+        </p>
+        <div class="flex gap-2">
+          <BaseButton variant="ghost" block @click="showRemoveModal = false">Cancel</BaseButton>
+          <BaseButton variant="danger" block :loading="removeLoading" @click="confirmRemove">Yes, Remove</BaseButton>
+        </div>
+      </div>
+    </BaseModal>
   </div>
 </template>

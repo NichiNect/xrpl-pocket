@@ -10,8 +10,7 @@ describe('settings store', () => {
   it('starts with default values', () => {
     const store = useSettingsStore()
     expect(store.theme).toBe('system')
-    expect(store.language).toBe('en')
-    expect(store.currency).toBe('XRP')
+    expect(store.currency).toBe('USD')
   })
 
   it('setTheme changes theme', () => {
@@ -24,15 +23,11 @@ describe('settings store', () => {
     expect(store.theme).toBe('system')
   })
 
-  it('setLanguage changes language', () => {
-    const store = useSettingsStore()
-    store.setLanguage('ja')
-    expect(store.language).toBe('ja')
-  })
-
   it('setCurrency changes currency', () => {
     const store = useSettingsStore()
     store.setCurrency('USD')
     expect(store.currency).toBe('USD')
+    store.setCurrency('IDR')
+    expect(store.currency).toBe('IDR')
   })
 })

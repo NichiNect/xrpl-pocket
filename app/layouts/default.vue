@@ -16,10 +16,15 @@
 
 <script setup lang="ts">
 const toast = useToast()
+const route = useRoute()
 const navTabs = [
   { label: 'Home', to: '/', icon: 'fa-solid fa-house' },
   { label: 'Wallet', to: '/wallet', icon: 'fa-solid fa-wallet' },
   { label: 'Activity', to: '/transactions', icon: 'fa-solid fa-clock-rotate-left' },
   { label: 'Settings', to: '/settings', icon: 'fa-solid fa-cog' },
 ]
+
+watch(() => route.path, () => {
+  window.scrollTo({ top: 0, behavior: 'instant' })
+})
 </script>

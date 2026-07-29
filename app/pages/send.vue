@@ -3,13 +3,14 @@ import { useWallet } from '~/composables/useWallet'
 import { useAccount } from '~/composables/useAccount'
 import { useNetwork } from '~/composables/useNetwork'
 import { isValidAddress } from 'xrpl'
+import { getClient } from '~/services/network'
 
 useHead({
   title: 'Send XRP | XRPLPocket',
 })
 
 const router = useRouter()
-const { address, isConnected, signTransaction } = useWallet()
+const { address, isConnected, signTransaction, connectorType } = useWallet()
 const { fetchInfo, info } = useAccount()
 const { connect: connectNetwork, currentNetwork } = useNetwork()
 const toast = useToast()
@@ -61,6 +62,7 @@ const isAddressValid = computed(() => {
 })
 
 const DEST_TAG_MAX = 4294967295
+const TX_FEE = '0.000012'
 
 const isDestinationTagValid = computed(() => {
   if (!destinationTag.value) return true
@@ -113,7 +115,21 @@ async function confirmSend() {
       ]
     }
 
-    await signTransaction(tx)
+    const result = await signTransaction(tx)
+
+    if (connectorType === 'secret') {
+      const client = getClient()
+      const submitResponse = await client.request({
+        command: 'submit',
+        tx_blob: result.txBlob,
+        fail_hard: false,
+      })
+      const submitResult = (submitResponse as any).result
+      if (submitResult.engine_result !== 'tesSUCCESS') {
+        throw new Error(`Transaction failed: ${submitResult.engine_result_message ?? submitResult.engine_result}`)
+      }
+    }
+
     toast.show(`Payment of ${amount.value} XRP to ${destination.value.slice(0, 8)}... sent successfully!`, 'success')
     amount.value = ''
     destination.value = ''
@@ -203,7 +219,7 @@ function setMaxAmount() {
         </div>
         <div class="mt-2 flex items-center justify-between text-sm">
           <span class="text-text-secondary dark:text-text-secondary-dark">Estimated Fee</span>
-          <span class="font-medium text-text-primary dark:text-text-primary-dark">0.000012 XRP</span>
+          <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ TX_FEE }} XRP</span>
         </div>
       </div>
 
@@ -242,7 +258,25 @@ function setMaxAmount() {
         <span class="text-text-secondary dark:text-text-secondary-dark">Memo</span>
         <span class="text-text-primary dark:text-text-primary-dark">{{ memo }}</span>
       </div>
-      <div class="mt-4 flex gap-2">
+      <BaseDivider />
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-text-secondary dark:text-text-secondary-dark">Network</span>
+        <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ currentNetwork?.name ?? 'Unknown' }}</span>
+      </div>
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-text-secondary dark:text-text-secondary-dark">Fee</span>
+        <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ TX_FEE }} XRP</span>
+      </div>
+      <div class="mt-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
+        <div class="flex items-center gap-2">
+          <FontAwesomeIcon icon="fa-solid fa-triangle-exclamation" class="h-4 w-4 flex-shrink-0 text-warning" />
+          <span class="font-medium text-text-primary dark:text-text-primary-dark">Transaction is irreversible</span>
+        </div>
+        <p class="mt-1 text-text-secondary dark:text-text-secondary-dark">
+          Once submitted, this transaction cannot be cancelled or reversed.
+        </p>
+      </div>
+      <div class="mt-2 flex gap-2">
         <BaseButton variant="ghost" block @click="showConfirm = false">Cancel</BaseButton>
         <BaseButton variant="primary" block :loading="submitting" @click="confirmSend">Confirm Send</BaseButton>
       </div>

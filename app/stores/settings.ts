@@ -2,15 +2,13 @@ import { defineStore } from 'pinia'
 
 export interface SettingsState {
   theme: 'light' | 'dark' | 'system'
-  language: string
-  currency: string
+  currency: 'USD' | 'IDR'
 }
 
 export const useSettingsStore = defineStore('settings', {
   state: (): SettingsState => ({
     theme: 'system',
-    language: 'en',
-    currency: 'XRP',
+    currency: 'USD',
   }),
 
   actions: {
@@ -18,11 +16,7 @@ export const useSettingsStore = defineStore('settings', {
       this.theme = theme
     },
 
-    setLanguage(language: string) {
-      this.language = language
-    },
-
-    setCurrency(currency: string) {
+    setCurrency(currency: 'USD' | 'IDR') {
       this.currency = currency
     },
   },

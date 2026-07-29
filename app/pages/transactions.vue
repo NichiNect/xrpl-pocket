@@ -69,7 +69,7 @@ const typeColor: Record<string, { bg: string; text: string }> = {
 const typeFallback = { bg: 'bg-text-muted/15 dark:bg-text-muted-dark/15', text: 'text-text-secondary dark:text-text-secondary-dark' }
 
 const statusBadge = (result: string) => {
-  if (result === 'SUCCESS') return { variant: 'success' as const, label: 'Success' }
+  if (result === 'tesSUCCESS') return { variant: 'success' as const, label: 'Success' }
   if (result.startsWith('tec')) return { variant: 'warning' as const, label: result }
   return { variant: 'danger' as const, label: result }
 }

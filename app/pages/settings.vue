@@ -20,6 +20,7 @@ const {
 } = useWallet()
 const { available, currentNetwork, switchNetwork, connect, addCustomNetwork } = useNetwork()
 const settingsStore = useSettingsStore()
+const networkStore = useNetworkStore()
 
 const xamanApiKey = ref('')
 const xamanApiSecret = ref('')
@@ -102,6 +103,14 @@ async function handleAddCustom() {
     customError.value = 'WebSocket URL is required'
     return
   }
+  if (!customRpcUrl.value.trim().startsWith('https://')) {
+    customError.value = 'RPC URL must start with https://'
+    return
+  }
+  if (!customWsUrl.value.trim().startsWith('wss://')) {
+    customError.value = 'WebSocket URL must start with wss://'
+    return
+  }
 
   customSaving.value = true
   try {
@@ -131,8 +140,7 @@ function handleRemoveNetwork(networkId: string) {
 async function confirmRemoveNetwork() {
   if (!removingNetworkId.value) return
   try {
-    const { removeNetwork } = useNetworkStore()
-    removeNetwork(removingNetworkId.value)
+    networkStore.removeNetwork(removingNetworkId.value)
     removingNetworkId.value = null
     toast.show('Network removed', 'success')
   } catch (err) {
@@ -200,6 +208,34 @@ async function handleWalletDisconnect() {
           <div class="flex flex-col items-center">
             <FontAwesomeIcon icon="fa-solid fa-circle-half-stroke" class="h-4 w-4" />
             <span>System</span>
+          </div>
+        </BaseButton>
+      </div>
+    </BaseCard>
+
+    <BaseCard>
+      <template #header>
+        <h3 class="text-base font-semibold text-text-primary dark:text-text-primary-dark">
+          Currency
+        </h3>
+      </template>
+      <div class="flex gap-3">
+        <BaseButton
+          :variant="settingsStore.currency === 'USD' ? 'primary' : 'outline'"
+          block
+          @click="settingsStore.setCurrency('USD')"
+        >
+          <div class="flex flex-col items-center">
+            <span>USD</span>
+          </div>
+        </BaseButton>
+        <BaseButton
+          :variant="settingsStore.currency === 'IDR' ? 'primary' : 'outline'"
+          block
+          @click="settingsStore.setCurrency('IDR')"
+        >
+          <div class="flex flex-col items-center">
+            <span>IDR — Rp</span>
           </div>
         </BaseButton>
       </div>

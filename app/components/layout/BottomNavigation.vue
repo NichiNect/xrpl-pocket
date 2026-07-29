@@ -21,7 +21,7 @@ defineProps<Props>()
         :to="tab.to"
         class="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium transition-colors"
         :class="[
-          (tab.to === '/' ? $route.path === tab.to : $route.path.startsWith(tab.to))
+          $route.path === tab.to
             ? 'text-primary'
             : 'text-text-secondary dark:text-text-secondary-dark',
         ]"

@@ -138,7 +138,7 @@ function mapTransaction(tx: Transaction): TransactionItem {
     id: tx.hash,
     hash: tx.hash,
     type: typeMap[tx.type] ?? 'other',
-    status: tx.result === 'SUCCESS' ? 'confirmed' : tx.result.startsWith('tec') ? 'failed' : 'pending',
+    status: tx.result === 'tesSUCCESS' ? 'confirmed' : tx.result.startsWith('tec') ? 'failed' : 'pending',
     amount: tx.amount,
     currency: tx.currency,
     counterparty: tx.destination,

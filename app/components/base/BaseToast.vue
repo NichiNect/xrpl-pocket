@@ -36,6 +36,7 @@ function removeToast(id: string) {
         <div
           v-for="toast in toasts"
           :key="toast.id"
+          role="alert"
           class="flex min-w-72 items-center gap-3 rounded-lg px-4 py-3 shadow-lg"
           :class="[
             toast.type === 'success' ? 'bg-success text-white' : '',
@@ -46,6 +47,7 @@ function removeToast(id: string) {
         >
           <span class="flex-1 text-sm">{{ toast.message }}</span>
           <button
+            aria-label="Dismiss notification"
             class="text-white/80 transition-colors hover:text-white"
             @click="removeToast(toast.id)"
           >
