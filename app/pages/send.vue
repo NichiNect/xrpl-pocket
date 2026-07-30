@@ -1,15 +1,20 @@
 <script setup lang="ts">
+definePageMeta({
+  middleware: 'auth',
+})
+
 import { useWallet } from '~/composables/useWallet'
 import { useAccount } from '~/composables/useAccount'
 import { useNetwork } from '~/composables/useNetwork'
 import { isValidAddress } from 'xrpl'
+import type { SubmitResponse } from 'xrpl'
 import { getClient } from '~/services/network'
+import { shortAddress } from '~/utils/format'
 
 useHead({
   title: 'Send XRP | XRPLPocket',
 })
 
-const router = useRouter()
 const { address, isConnected, signTransaction, connectorType } = useWallet()
 const { fetchInfo, info } = useAccount()
 const { connect: connectNetwork, currentNetwork } = useNetwork()
@@ -25,10 +30,6 @@ const initialized = ref(false)
 const showConfirm = ref(false)
 
 onMounted(async () => {
-  if (!isConnected.value || !address.value) {
-    router.push('/wallet')
-    return
-  }
   try {
     await connectNetwork()
     await fetchInfo(address.value!)
@@ -105,6 +106,11 @@ async function confirmSend() {
     if (memo.value.trim()) {
       const encoder = new TextEncoder()
       const bytes = encoder.encode(memo.value.trim())
+      if (bytes.length > 1000) {
+        error.value = 'Memo exceeds 1000 bytes. Please shorten it.'
+        submitting.value = false
+        return
+      }
       const memoHex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
       tx.Memos = [
         {
@@ -119,18 +125,18 @@ async function confirmSend() {
 
     if (connectorType === 'secret') {
       const client = getClient()
-      const submitResponse = await client.request({
+      const submitResponse = await client.request<SubmitResponse>({
         command: 'submit',
         tx_blob: result.txBlob,
         fail_hard: false,
       })
-      const submitResult = (submitResponse as any).result
+      const submitResult = submitResponse.result
       if (submitResult.engine_result !== 'tesSUCCESS') {
         throw new Error(`Transaction failed: ${submitResult.engine_result_message ?? submitResult.engine_result}`)
       }
     }
 
-    toast.show(`Payment of ${amount.value} XRP to ${destination.value.slice(0, 8)}... sent successfully!`, 'success')
+    toast.show(`Payment of ${amount.value} XRP to ${shortAddress(destination.value)} sent successfully!`, 'success')
     amount.value = ''
     destination.value = ''
     destinationTag.value = ''

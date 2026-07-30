@@ -1,4 +1,4 @@
-import type { Wallet } from 'xrpl'
+import type { Wallet, Transaction } from 'xrpl'
 import type { CredentialInfo, CredentialType } from '~/types/credential'
 import { deriveWalletFromCredential } from '../credential-detector'
 import { WebCryptoEncryption } from '../encryption/encryption'
@@ -33,6 +33,10 @@ export class WalletService {
 
   getPublicKey(): string | null {
     return this.wallet?.publicKey ?? null
+  }
+
+  getEncryptionProvider(): WebCryptoEncryption {
+    return this.encryption
   }
 
   async connect(credential: CredentialInfo): Promise<string> {
@@ -113,7 +117,7 @@ export class WalletService {
     if (!this.wallet) {
       throw new Error('Wallet is not connected')
     }
-    const result = this.wallet.sign(txJson as any)
+    const result = this.wallet.sign(txJson as Transaction)
     return { txBlob: result.tx_blob, hash: result.hash }
   }
 }

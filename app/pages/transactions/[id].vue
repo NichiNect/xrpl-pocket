@@ -1,24 +1,20 @@
 <script setup lang="ts">
 import { useNetwork } from '~/composables/useNetwork'
+import { explorerUrl } from '~/utils/format'
 
 const route = useRoute()
 const { currentNetwork } = useNetwork()
 
 const hash = route.params.id as string
 
-const explorerUrl = computed(() => {
+const explorerHref = computed(() => {
   if (!hash) return null
-  const base = currentNetwork.value?.type === 'mainnet'
-    ? 'https://xrpscan.com'
-    : currentNetwork.value?.type === 'testnet'
-      ? 'https://testnet.xrpscan.com'
-      : 'https://xrpscan.com'
-  return `${base}/tx/${hash}`
+  return explorerUrl(hash, currentNetwork.value?.type)
 })
 
 onMounted(() => {
-  if (explorerUrl.value) {
-    window.open(explorerUrl.value, '_blank')
+  if (explorerHref.value) {
+    window.open(explorerHref.value, '_blank')
   }
 })
 </script>
@@ -29,8 +25,8 @@ onMounted(() => {
       Opening transaction on xrpscan...
     </p>
     <a
-      v-if="explorerUrl"
-      :href="explorerUrl"
+      v-if="explorerHref"
+      :href="explorerHref"
       target="_blank"
       class="text-sm font-medium text-primary hover:underline"
     >

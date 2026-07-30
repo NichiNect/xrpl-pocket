@@ -27,12 +27,14 @@ describe('TransactionService', () => {
           result: {
             hash: req.transaction,
             ledger_index: 100,
-            TransactionType: 'Payment',
-            Fee: '10',
-            Account: 'rSender',
-            Destination: 'rReceiver',
-            Amount: '1000000',
             meta: { TransactionResult: 'tesSUCCESS' },
+            tx_json: {
+              TransactionType: 'Payment',
+              Fee: '10',
+              Account: 'rSender',
+              Destination: 'rReceiver',
+              Amount: '1000000',
+            },
           },
         }
       }

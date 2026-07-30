@@ -80,7 +80,7 @@ async function loadAccountInfo() {
   }
 }
 
-watch(credentialInput, (value) => {
+watchDebounced(credentialInput, (value) => {
   error.value = ''
   detected.value = null
   if (value.trim().length > 0) {
@@ -91,7 +91,7 @@ watch(credentialInput, (value) => {
       error.value = result.error
     }
   }
-})
+}, { debounce: 300, maxWait: 1000 })
 
 watch(showQr, (open) => {
   if (!open && xamanPayload.value) {
@@ -101,12 +101,7 @@ watch(showQr, (open) => {
   }
 })
 
-let pollingWatcher: ReturnType<typeof setInterval> | null = null
-
 onUnmounted(() => {
-  if (pollingWatcher) {
-    clearInterval(pollingWatcher)
-  }
   cancelXamanPending()
 })
 
@@ -161,10 +156,6 @@ async function handleXamanConnect() {
 }
 
 function handleXamanCancel() {
-  if (pollingWatcher) {
-    clearInterval(pollingWatcher)
-    pollingWatcher = null
-  }
   cancelXamanPending()
   showQr.value = false
   xamanPayload.value = null
@@ -250,6 +241,7 @@ const balanceXrp = computed(() => {
             :type="showKey ? 'text' : 'password'"
             placeholder="Paste your seed or private key..."
             :error="error"
+            maxlength="256"
           >
             <template #label-end>
               <button

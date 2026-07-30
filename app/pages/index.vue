@@ -1,4 +1,8 @@
 <script setup lang="ts">
+definePageMeta({
+  middleware: 'auth',
+})
+
 import { useWallet } from '~/composables/useWallet'
 import { useNetwork } from '~/composables/useNetwork'
 import { useAccount } from '~/composables/useAccount'
@@ -21,7 +25,6 @@ const {
 } = useWallet()
 
 const { currentNetwork, connected: networkConnected, connect: networkConnect } = useNetwork()
-const router = useRouter()
 
 useHead({
   title: 'Dashboard | XRPLPocket',
@@ -55,14 +58,9 @@ const balanceXrp = computed(() => {
 onMounted(async () => {
   await restoreSession()
 
-  if (!isConnected.value || !address.value) {
-    router.push('/wallet')
-    return
-  }
-
   try {
     await networkConnect()
-    await Promise.all([
+    await Promise.allSettled([
       loadAccountData(),
       loadTrustLinesData(),
       loadNftData(),
@@ -78,15 +76,19 @@ onMounted(async () => {
 
 async function loadAccountData() {
   if (!address.value) return
-  const info = await fetchInfo(address.value)
-  if (info) {
-    tokens.value = [
-      {
-        currency: 'XRP',
-        balance: balanceXrp.value ?? '0',
-        usdValue: undefined,
-      },
-    ]
+  try {
+    const info = await fetchInfo(address.value)
+    if (info) {
+      tokens.value = [
+        {
+          currency: 'XRP',
+          balance: balanceXrp.value ?? '0',
+          usdValue: undefined,
+        },
+      ]
+    }
+  } catch {
+    // account info may fail for fresh accounts
   }
 }
 
@@ -163,7 +165,7 @@ async function retryLoad() {
   retrying.value = true
   try {
     await networkConnect()
-    await Promise.all([
+    await Promise.allSettled([
       loadAccountData(),
       loadTrustLinesData(),
       loadNftData(),

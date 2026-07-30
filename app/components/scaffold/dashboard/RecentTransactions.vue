@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { explorerUrl } from '~/utils/format'
 export type TransactionType = 'payment' | 'exchange' | 'mint' | 'burn' | 'offer' | 'other'
 export type TransactionStatus = 'pending' | 'confirmed' | 'failed'
 
@@ -25,15 +26,6 @@ const props = withDefaults(defineProps<Props>(), {
   maxItems: 5,
   networkType: 'mainnet',
 })
-
-const txExplorerUrl = (hash: string) => {
-  const base = props.networkType === 'mainnet'
-    ? 'https://xrpscan.com'
-    : props.networkType === 'testnet'
-      ? 'https://testnet.xrpscan.com'
-      : 'https://xrpscan.com'
-  return `${base}/tx/${hash}`
-}
 
 const typeConfig: Record<TransactionType, { icon: string; label: string; bgClass: string; textClass: string }> = {
   payment: { icon: 'fa-solid fa-arrow-right', label: 'Payment', bgClass: 'bg-info/15', textClass: 'text-info' },
@@ -88,7 +80,7 @@ const visible = computed(() => props.transactions.slice(0, props.maxItems))
       <a
         v-for="tx in visible"
         :key="tx.id"
-        :href="tx.hash ? txExplorerUrl(tx.hash) : undefined"
+        :href="tx.hash ? explorerUrl(tx.hash, props.networkType) : undefined"
         :target="tx.hash ? '_blank' : undefined"
         :rel="tx.hash ? 'noopener noreferrer' : undefined"
         class="flex items-center gap-3 py-2.5 transition-colors hover:bg-surface-alt dark:hover:bg-surface-alt-dark"

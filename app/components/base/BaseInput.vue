@@ -8,6 +8,7 @@ interface Props {
   readonly?: boolean
   error?: string
   helperText?: string
+  maxlength?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -49,6 +50,7 @@ function handleInput(event: Event) {
       :readonly="readonly"
       :aria-invalid="!!error"
       :aria-describedby="error || helperText ? uid + '-msg' : undefined"
+      :maxlength="maxlength"
       class="rounded-lg border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-primary dark:bg-surface-dark dark:text-text-primary-dark dark:placeholder:text-text-muted-dark"
       :class="[
         error ? 'border-danger' : 'border-border dark:border-border-dark',

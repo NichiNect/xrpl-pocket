@@ -3,6 +3,8 @@ export interface EncryptionProvider {
   decrypt(ciphertext: string): Promise<string>
 }
 
+let cachedKey: CryptoKey | null = null
+
 export class WebCryptoEncryption implements EncryptionProvider {
   private algorithm = 'AES-GCM'
 
@@ -56,16 +58,19 @@ export class WebCryptoEncryption implements EncryptionProvider {
   }
 
   private async getKey(): Promise<CryptoKey> {
+    if (cachedKey) return cachedKey
+
     const stored = localStorage.getItem('xrpl-pocket-encryption-key')
     if (stored) {
       const keyData = this.base64ToArrayBuffer(stored)
-      return crypto.subtle.importKey(
+      cachedKey = await crypto.subtle.importKey(
         'raw',
         keyData,
         { name: this.algorithm },
         false,
         ['encrypt', 'decrypt'],
       )
+      return cachedKey
     }
     const key = await crypto.subtle.generateKey(
       { name: this.algorithm, length: 256 },
@@ -74,6 +79,7 @@ export class WebCryptoEncryption implements EncryptionProvider {
     )
     const exported = await crypto.subtle.exportKey('raw', key)
     localStorage.setItem('xrpl-pocket-encryption-key', this.arrayBufferToBase64(exported))
+    cachedKey = key
     return key
   }
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shortIssuer } from '~/utils/format'
 export interface TokenItem {
   currency: string
   issuer?: string
@@ -15,10 +16,6 @@ withDefaults(defineProps<Props>(), {
   loading: false,
 })
 
-function issuerShort(issuer?: string): string {
-  if (!issuer) return ''
-  return `${issuer.slice(0, 6)}...${issuer.slice(-3)}`
-}
 </script>
 
 <template>
@@ -57,7 +54,7 @@ function issuerShort(issuer?: string): string {
         </div>
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="truncate text-sm font-medium text-text-primary dark:text-text-primary-dark">{{ token.currency }}</span>
-          <span v-if="token.issuer" class="truncate text-xs text-text-muted dark:text-text-muted-dark">{{ issuerShort(token.issuer) }}</span>
+          <span v-if="token.issuer" class="truncate text-xs text-text-muted dark:text-text-muted-dark">{{ shortIssuer(token.issuer) }}</span>
         </div>
         <div class="text-right">
           <p class="text-sm font-medium text-text-primary dark:text-text-primary-dark">{{ token.balance }}</p>

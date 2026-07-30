@@ -1,5 +1,6 @@
 import { XrplClient } from '../xrpl-client'
 import type { NetworkConfig } from '~/types/network'
+import type { ServerInfoResponse, FeeResponse } from 'xrpl'
 
 let currentClient: XrplClient | null = null
 
@@ -37,14 +38,14 @@ export class NetworkService {
 
   async getServerInfo(): Promise<Record<string, unknown>> {
     const client = getClient()
-    const response = await client.request({ command: 'server_info' })
-    return (response as any).result
+    const response = await client.request<ServerInfoResponse>({ command: 'server_info' })
+    return response.result as Record<string, unknown>
   }
 
   async getFee(): Promise<string> {
     const client = getClient()
-    const response = await client.request({ command: 'fee' })
-    return (response as any).result.drops.open_ledger_fee
+    const response = await client.request<FeeResponse>({ command: 'fee' })
+    return response.result.drops.open_ledger_fee
   }
 
   isConnected(): boolean {

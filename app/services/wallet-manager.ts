@@ -75,12 +75,20 @@ export class WalletManager {
   }
 
   async saveXamanConfig(config: XamanConfig): Promise<void> {
-    await this.storage.save(STORAGE_KEY_XAMAN_CONFIG, config)
+    const encrypted = await this.walletService.getEncryptionProvider().encrypt(JSON.stringify(config))
+    await this.storage.save(STORAGE_KEY_XAMAN_CONFIG, encrypted)
     this.xamanConnector.setConfig(config)
   }
 
   async loadXamanConfig(): Promise<XamanConfig | null> {
-    return this.storage.load<XamanConfig>(STORAGE_KEY_XAMAN_CONFIG)
+    const encrypted = await this.storage.load<string>(STORAGE_KEY_XAMAN_CONFIG)
+    if (!encrypted) return null
+    try {
+      const decrypted = await this.walletService.getEncryptionProvider().decrypt(encrypted)
+      return JSON.parse(decrypted) as XamanConfig
+    } catch {
+      return null
+    }
   }
 
   async hasXamanConfig(): Promise<boolean> {
@@ -101,7 +109,7 @@ export class WalletManager {
   async disconnect(): Promise<void> {
     await this.walletService.disconnect()
     await this.secretConnector.disconnect()
-    await this.xamanConnector.disconnect()
+    this.xamanConnector.dispose()
     await this.storage.remove(STORAGE_KEY_XAMAN_SESSION)
   }
 

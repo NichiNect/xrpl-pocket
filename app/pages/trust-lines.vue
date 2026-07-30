@@ -1,14 +1,18 @@
 <script setup lang="ts">
+definePageMeta({
+  middleware: 'auth',
+})
+
 import { useWallet } from '~/composables/useWallet'
 import { useTrustLine } from '~/composables/useTrustLine'
 import { useNetwork } from '~/composables/useNetwork'
 import { isValidAddress } from 'xrpl'
+import { shortAddress } from '~/utils/format'
 
 useHead({
   title: 'Trust Lines | XRPLPocket',
 })
 
-const router = useRouter()
 const { address, isConnected, getPublicKey, signTransaction } = useWallet()
 const { lines, loading, error, fetchLines, createLine, removeLine } = useTrustLine()
 const { connect: connectNetwork } = useNetwork()
@@ -52,10 +56,6 @@ const isAddFormValid = computed(() => {
 })
 
 onMounted(async () => {
-  if (!isConnected.value || !address.value) {
-    router.push('/wallet')
-    return
-  }
   try {
     await connectNetwork()
     await fetchLines(address.value!)
@@ -102,6 +102,7 @@ async function confirmRemove() {
       issuer: removingLine.value.account,
     })
     await fetchLines(address.value!)
+    toast.show(`Trust line ${removingLine.value.currency} removed successfully`, 'success')
     removingLine.value = null
   } catch (err) {
     toast.show(err instanceof Error ? err.message : 'Failed to remove', 'error')
@@ -113,10 +114,6 @@ async function confirmRemove() {
 
 function cancelRemove() {
   removingLine.value = null
-}
-
-function shortAddr(addr: string) {
-  return `${addr.slice(0, 8)}...${addr.slice(-4)}`
 }
 </script>
 
@@ -236,7 +233,7 @@ function shortAddr(addr: string) {
               {{ line.currency }}
             </span>
             <span class="text-xs text-text-muted dark:text-text-muted-dark">
-              {{ shortAddr(line.account) }}
+              {{ shortAddress(line.account) }}
             </span>
           </div>
           <div class="text-right">
@@ -263,7 +260,7 @@ function shortAddr(addr: string) {
           Are you sure you want to remove the trust line for
           <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ removingLine?.currency }}</span>
           issued by
-          <span class="font-mono text-text-primary dark:text-text-primary-dark">{{ removingLine ? shortAddr(removingLine.account) : '' }}</span>?
+          <span class="font-mono text-text-primary dark:text-text-primary-dark">{{ removingLine ? shortAddress(removingLine.account) : '' }}</span>?
         </p>
         <div class="flex gap-2">
           <BaseButton variant="ghost" block @click="showRemoveModal = false">Cancel</BaseButton>

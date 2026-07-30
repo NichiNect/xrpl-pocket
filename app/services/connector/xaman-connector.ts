@@ -281,7 +281,9 @@ export class XamanConnector implements Connector {
 
   cancelPending(): void {
     if (this.pending && this.api) {
-      this.api.cancelPayload(this.pending.uuid).catch(() => {})
+      this.api.cancelPayload(this.pending.uuid).catch((err) => {
+        console.warn('XamanConnector: cancelPayload failed', err)
+      })
     }
     this.cancelPolling()
     if (this.pendingReject) {
@@ -296,5 +298,15 @@ export class XamanConnector implements Connector {
       clearInterval(this.pollingTimer)
       this.pollingTimer = null
     }
+  }
+
+  dispose(): void {
+    this.cancelPending()
+    this.pending = null
+    this.account = null
+    this._userToken = null
+    this._session = null
+    this.onSessionChange = null
+    this.api = null
   }
 }

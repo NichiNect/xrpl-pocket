@@ -2,6 +2,14 @@
   <div class="min-h-screen bg-background text-text-primary dark:bg-background-dark dark:text-text-primary-dark">
     <LayoutAppHeader />
 
+    <div
+      v-if="!online"
+      class="flex items-center justify-center gap-2 bg-warning px-4 py-2 text-sm font-medium text-warning-dark"
+    >
+      <FontAwesomeIcon icon="fa-solid fa-wifi-slash" class="h-3.5 w-3.5" />
+      <span>You are offline. Some features may be unavailable.</span>
+    </div>
+
     <main class="pb-20 pt-4">
       <LayoutAppContainer>
         <slot />
@@ -17,6 +25,7 @@
 <script setup lang="ts">
 const toast = useToast()
 const route = useRoute()
+const { online } = useOnline()
 const navTabs = [
   { label: 'Home', to: '/', icon: 'fa-solid fa-house' },
   { label: 'Wallet', to: '/wallet', icon: 'fa-solid fa-wallet' },

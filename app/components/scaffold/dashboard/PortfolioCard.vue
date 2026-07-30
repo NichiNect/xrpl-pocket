@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shortAddress } from '~/utils/format'
 type NetworkStatus = 'connected' | 'connecting' | 'disconnected'
 
 interface Props {
@@ -74,7 +75,7 @@ const networkDotColor: Record<NetworkStatus, string> = {
 
       <div class="mt-4 flex items-center gap-2 text-xs text-white/60">
         <div class="h-1.5 w-1.5 rounded-full bg-green-400" />
-        <span>{{ address ? `${address.slice(0, 8)}...${address.slice(-4)}` : 'Not connected' }}</span>
+        <span>{{ address ? shortAddress(address) : 'Not connected' }}</span>
         <button
           v-if="address"
           class="ml-1 text-white/80 transition-colors hover:text-white"

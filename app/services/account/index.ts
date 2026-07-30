@@ -1,23 +1,24 @@
 import { getClient } from '../network'
 import type { AccountInfo, AccountLine, AccountObject } from '~/types/account'
+import type { AccountInfoResponse, ServerStateResponse, AccountLinesResponse, AccountObjectsResponse, AccountNFTsResponse } from 'xrpl'
 
 export class AccountService {
   async getInfo(address: string): Promise<AccountInfo> {
     const client = getClient()
 
     const [infoResponse, serverStateResponse] = await Promise.all([
-      client.request({
+      client.request<AccountInfoResponse>({
         command: 'account_info',
         account: address,
         ledger_index: 'validated',
       }),
-      client.request({
+      client.request<ServerStateResponse>({
         command: 'server_state',
       }),
     ])
 
-    const accountData = (infoResponse as any).result.account_data
-    const serverState = (serverStateResponse as any).result.state
+    const accountData = infoResponse.result.account_data
+    const serverState = serverStateResponse.result.state
 
     const baseReserve = serverState.validated_ledger?.reserve_base ?? 10
     const ownerReserve = serverState.validated_ledger?.reserve_inc ?? 2
@@ -48,13 +49,13 @@ export class AccountService {
 
   async getLines(address: string): Promise<AccountLine[]> {
     const client = getClient()
-    const response = await client.request({
+    const response = await client.request<AccountLinesResponse>({
       command: 'account_lines',
       account: address,
       ledger_index: 'validated',
     })
 
-    return ((response as any).result.lines ?? []).map((line: any) => ({
+    return (response.result.lines ?? []).map((line) => ({
       account: line.account,
       balance: line.balance,
       currency: line.currency,
@@ -71,24 +72,24 @@ export class AccountService {
 
   async getObjects(address: string): Promise<AccountObject[]> {
     const client = getClient()
-    const response = await client.request({
+    const response = await client.request<AccountObjectsResponse>({
       command: 'account_objects',
       account: address,
       ledger_index: 'validated',
       type: 'state',
     })
 
-    return ((response as any).result.account_objects ?? []) as AccountObject[]
+    return (response.result.account_objects ?? []) as unknown as AccountObject[]
   }
 
   async getNftCount(address: string): Promise<number> {
     const client = getClient()
-    const response = await client.request({
+    const response = await client.request<AccountNFTsResponse>({
       command: 'account_nfts',
       account: address,
       ledger_index: 'validated',
     })
 
-    return ((response as any).result.account_nfts ?? []).length
+    return (response.result.account_nfts ?? []).length
   }
 }

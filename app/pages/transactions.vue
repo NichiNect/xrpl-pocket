@@ -1,13 +1,17 @@
 <script setup lang="ts">
+definePageMeta({
+  middleware: 'auth',
+})
+
 import { useWallet } from '~/composables/useWallet'
 import { useTransaction } from '~/composables/useTransaction'
 import { useNetwork } from '~/composables/useNetwork'
+import { explorerUrl, shortHash } from '~/utils/format'
 
 useHead({
   title: 'Transactions | XRPLPocket',
 })
 
-const router = useRouter()
 const { address, isConnected } = useWallet()
 const { transactions, loading, error, fetchHistory, fetchMore, hasMore } = useTransaction()
 const { currentNetwork, connect: connectNetwork } = useNetwork()
@@ -15,20 +19,7 @@ const { currentNetwork, connect: connectNetwork } = useNetwork()
 const initialized = ref(false)
 const initError = ref('')
 
-const txExplorerUrl = (hash: string) => {
-  const base = currentNetwork.value?.type === 'mainnet'
-    ? 'https://xrpscan.com'
-    : currentNetwork.value?.type === 'testnet'
-      ? 'https://testnet.xrpscan.com'
-      : 'https://xrpscan.com'
-  return `${base}/tx/${hash}`
-}
-
 onMounted(async () => {
-  if (!isConnected.value || !address.value) {
-    router.push('/wallet')
-    return
-  }
   try {
     await connectNetwork()
     await fetchHistory(address.value!)
@@ -86,10 +77,6 @@ function formatDate(dateStr: string) {
     return dateStr
   }
 }
-
-function shortHash(hash: string) {
-  return `${hash.slice(0, 8)}...${hash.slice(-4)}`
-}
 </script>
 
 <template>
@@ -132,7 +119,7 @@ function shortHash(hash: string) {
       <a
         v-for="tx in transactions"
         :key="tx.hash"
-        :href="txExplorerUrl(tx.hash)"
+        :href="explorerUrl(tx.hash, currentNetwork?.type)"
         target="_blank"
         rel="noopener noreferrer"
         class="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-surface p-4 transition-colors hover:bg-surface-alt dark:border-border-dark dark:bg-surface-dark dark:hover:bg-surface-alt-dark"

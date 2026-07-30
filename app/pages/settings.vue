@@ -36,6 +36,7 @@ const customRpcUrl = ref('')
 const customWsUrl = ref('')
 const customError = ref('')
 const customSaving = ref(false)
+const customTesting = ref(false)
 
 const walletClearConfirm = ref(false)
 const walletClearing = ref(false)
@@ -111,6 +112,19 @@ async function handleAddCustom() {
     customError.value = 'WebSocket URL must start with wss://'
     return
   }
+
+  customTesting.value = true
+  try {
+    const { XrplClient } = await import('~/services/xrpl-client')
+    const testClient = new XrplClient(customWsUrl.value.trim())
+    await testClient.connect()
+    await testClient.disconnect()
+  } catch {
+    customError.value = 'Cannot connect to WebSocket URL. Check the address and try again.'
+    customTesting.value = false
+    return
+  }
+  customTesting.value = false
 
   customSaving.value = true
   try {
@@ -345,7 +359,7 @@ async function handleWalletDisconnect() {
             <BaseButton
               variant="primary"
               block
-              :loading="customSaving"
+              :loading="customTesting || customSaving"
               :disabled="!customName.trim() || !customRpcUrl.trim() || !customWsUrl.trim()"
               @click="handleAddCustom"
             >

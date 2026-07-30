@@ -27,7 +27,7 @@ export function useTransaction() {
       const result: TransactionResponse = await getService().getHistory({
         account: address,
         limit,
-        marker: marker.value as any,
+        marker: marker.value,
       })
       transactions.value = result.transactions
       marker.value = result.marker
@@ -64,7 +64,7 @@ export function useTransaction() {
       const result: TransactionResponse = await getService().getHistory({
         account: address,
         limit,
-        marker: marker.value as any,
+        marker: marker.value,
       })
       transactions.value = [...transactions.value, ...result.transactions]
       marker.value = result.marker

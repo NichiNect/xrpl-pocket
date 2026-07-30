@@ -1,4 +1,8 @@
 <script setup lang="ts">
+definePageMeta({
+  middleware: 'auth',
+})
+
 import { useWallet } from '~/composables/useWallet'
 import { useTheme } from '~/composables/useTheme'
 import QrcodeVue from 'qrcode.vue'
@@ -7,7 +11,6 @@ useHead({
   title: 'Receive XRP | XRPLPocket',
 })
 
-const router = useRouter()
 const { address, isConnected } = useWallet()
 const { isDark } = useTheme()
 const { copy } = useClipboard()
@@ -40,12 +43,6 @@ const copyText = computed(() => {
     return `${address.value}?dt=${destinationTag.value}`
   }
   return address.value
-})
-
-onMounted(() => {
-  if (!isConnected.value || !address.value) {
-    router.push('/wallet')
-  }
 })
 
 async function copyAddress() {

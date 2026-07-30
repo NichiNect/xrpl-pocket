@@ -34,4 +34,20 @@ export default defineNuxtConfig({
       include: ['xrpl'],
     },
   },
+
+  routeRules: {
+    '/**': {
+      headers: {
+        'Content-Security-Policy':
+          "default-src 'self'; "
+          + "script-src 'self' 'unsafe-inline'; "
+          + "style-src 'self' 'unsafe-inline'; "
+          + "img-src 'self' data: https://xumm.app; "
+          + "connect-src 'self' wss: https://xumm.app https://xrpscan.com; "
+          + "font-src 'self' data:; "
+          + "frame-src 'none'; "
+          + "form-action 'none';",
+      },
+    },
+  },
 })

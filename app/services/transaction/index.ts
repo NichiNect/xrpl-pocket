@@ -1,5 +1,6 @@
 import { getClient } from '../network'
 import type { Transaction, TransactionDetails, TransactionRequest, TransactionResponse } from '~/types/transaction'
+import type { AccountTxResponse, TxResponse } from 'xrpl'
 
 const DROPS_PER_XRP = 1_000_000
 
@@ -41,9 +42,9 @@ export class TransactionService {
       params.marker = request.marker
     }
 
-    const response = await client.request(params)
+    const response = await client.request<AccountTxResponse>(params)
 
-    const result = (response as any).result
+    const result = response.result
     const transactions: Transaction[] = (result.transactions ?? []).map((txWrapper: any) => {
       const tx = txWrapper.tx ?? txWrapper.tx_json ?? {}
       const meta = txWrapper.meta ?? {}
@@ -76,30 +77,32 @@ export class TransactionService {
 
   async getDetails(hash: string): Promise<TransactionDetails> {
     const client = getClient()
-    const response = await client.request({
+    const response = await client.request<TxResponse>({
       command: 'tx',
       transaction: hash,
     })
 
-    const result = (response as any).result
-    const amount = result.Amount ? parseAmount(result.Amount) : null
+    const result = response.result
+    const tx = result.tx_json as Record<string, unknown>
+    const amount = tx.Amount ? parseAmount(tx.Amount) : null
+    const meta = typeof result.meta === 'object' ? (result.meta as unknown as Record<string, unknown>) : {}
 
     return {
       hash: result.hash ?? hash,
       ledgerIndex: result.ledger_index ?? 0,
       date: parseDate(result.date),
-      type: result.TransactionType ?? 'Unknown',
-      fee: result.Fee ? dropsToXrp(result.Fee) : '0',
-      result: result.meta?.TransactionResult ?? 'tesSUCCESS',
-      account: result.Account ?? '',
-      destination: result.Destination,
+      type: tx.TransactionType as string ?? 'Unknown',
+      fee: tx.Fee ? dropsToXrp(tx.Fee as string) : '0',
+      result: (meta.TransactionResult as string) ?? 'tesSUCCESS',
+      account: tx.Account as string ?? '',
+      destination: tx.Destination as string | undefined,
       amount: amount?.value,
       currency: amount?.currency,
       issuer: amount?.issuer,
-      destinationTag: result.DestinationTag,
-      sourceTag: result.SourceTag,
-      raw: result as Record<string, unknown>,
-      meta: (result.meta ?? {}) as Record<string, unknown>,
+      destinationTag: tx.DestinationTag as number | undefined,
+      sourceTag: tx.SourceTag as number | undefined,
+      raw: result as unknown as Record<string, unknown>,
+      meta: meta,
     }
   }
 
