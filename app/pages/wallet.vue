@@ -38,6 +38,7 @@ const error = ref('')
 const loading = ref(false)
 const detected = ref<CredentialInfo | null>(null)
 const addressCopied = ref(false)
+const disconnectConfirm = ref(false)
 const { copy } = useClipboard()
 const toast = useToast()
 const router = useRouter()
@@ -166,6 +167,7 @@ async function handleDisconnect() {
   loading.value = true
   try {
     await disconnect()
+    disconnectConfirm.value = false
   } finally {
     loading.value = false
   }
@@ -398,25 +400,47 @@ const balanceXrp = computed(() => {
           </div>
         </div>
 
-        <div class="flex gap-3">
-          <template v-if="!isXaman">
+        <div class="flex flex-col gap-2">
+          <div v-if="!disconnectConfirm" class="flex gap-3">
+            <template v-if="!isXaman">
+              <BaseButton
+                variant="outline"
+                block
+                :loading="loading"
+                @click="handleLock"
+              >
+                Lock
+              </BaseButton>
+            </template>
             <BaseButton
-              variant="outline"
+              variant="danger"
               block
-              :loading="loading"
-              @click="handleLock"
+              @click="disconnectConfirm = true"
             >
-              Lock
+              Disconnect
             </BaseButton>
-          </template>
-          <BaseButton
-            variant="danger"
-            block
-            :loading="loading"
-            @click="handleDisconnect"
+          </div>
+          <div
+            v-else
+            class="flex flex-col gap-2 rounded-lg border border-danger/30 bg-danger/5 p-3"
           >
-            Disconnect
-          </BaseButton>
+            <p class="text-sm font-medium text-danger">
+              Are you sure? This will disconnect your wallet.
+            </p>
+            <div class="flex gap-2">
+              <BaseButton variant="ghost" block @click="disconnectConfirm = false">
+                Cancel
+              </BaseButton>
+              <BaseButton
+                variant="danger"
+                block
+                :loading="loading"
+                @click="handleDisconnect"
+              >
+                Confirm Disconnect
+              </BaseButton>
+            </div>
+          </div>
         </div>
       </div>
     </template>

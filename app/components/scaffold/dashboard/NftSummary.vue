@@ -1,13 +1,6 @@
 <script setup lang="ts">
-export interface NftItem {
-  id: string
-  uri?: string
-  imageUrl?: string
-  name?: string
-}
-
 interface Props {
-  nfts: NftItem[]
+  count: number
   loading?: boolean
 }
 
@@ -20,7 +13,7 @@ withDefaults(defineProps<Props>(), {
   <div class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <h3 class="text-sm font-semibold text-text-primary dark:text-text-primary-dark">NFTs</h3>
-      <span v-if="!loading" class="text-xs text-text-muted dark:text-text-muted-dark">{{ nfts.length }} NFT{{ nfts.length !== 1 ? 's' : '' }}</span>
+      <span v-if="!loading" class="text-xs text-text-muted dark:text-text-muted-dark">{{ count }} NFT{{ count !== 1 ? 's' : '' }}</span>
     </div>
 
     <div v-if="loading" class="grid grid-cols-3 gap-2">
@@ -28,30 +21,27 @@ withDefaults(defineProps<Props>(), {
     </div>
 
     <BaseEmptyState
-      v-else-if="nfts.length === 0"
+      v-else-if="count === 0"
       title="No NFTs"
       description="You don't have any NFTs yet"
       icon="fa-solid fa-image"
     />
 
-    <div v-else class="grid grid-cols-3 gap-1 sm:grid-cols-3">
-      <div
-        v-for="nft in nfts"
-        :key="nft.id"
-        class="group relative aspect-square overflow-hidden rounded-lg border border-border bg-surface-alt dark:border-border-dark dark:bg-surface-alt-dark"
-      >
-        <img
-          v-if="nft.imageUrl"
-          :src="nft.imageUrl"
-          :alt="nft.name ?? 'NFT'"
-          class="h-full w-full object-cover"
-          loading="lazy"
-        >
-        <div v-else class="flex h-full items-center justify-center">
-          <FontAwesomeIcon icon="fa-solid fa-image" class="h-6 w-6 text-text-muted dark:text-text-muted-dark" />
+    <div
+      v-else
+      class="rounded-lg border border-border bg-surface-alt/50 p-4 dark:border-border-dark dark:bg-surface-alt-dark/50"
+    >
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+          <FontAwesomeIcon icon="fa-solid fa-image" class="h-5 w-5 text-primary" />
         </div>
-        <div v-if="nft.name" class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-2">
-          <p class="truncate text-xs text-white">{{ nft.name }}</p>
+        <div class="flex flex-1 flex-col">
+          <p class="text-sm font-medium text-text-primary dark:text-text-primary-dark">
+            {{ count }} NFT{{ count !== 1 ? 's' : '' }} detected
+          </p>
+          <p class="text-xs text-text-muted dark:text-text-muted-dark">
+            NFT preview is coming soon
+          </p>
         </div>
       </div>
     </div>

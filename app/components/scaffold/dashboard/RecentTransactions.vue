@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { explorerUrl } from '~/utils/format'
+import type { NetworkType } from '~/types/network'
 export type TransactionType = 'payment' | 'exchange' | 'mint' | 'burn' | 'offer' | 'other'
 export type TransactionStatus = 'pending' | 'confirmed' | 'failed'
 
@@ -18,7 +19,7 @@ interface Props {
   transactions: TransactionItem[]
   loading?: boolean
   maxItems?: number
-  networkType?: 'mainnet' | 'testnet' | 'devnet'
+  networkType?: NetworkType
 }
 
 const props = withDefaults(defineProps<Props>(), {

@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import { clearError } from '#app'
 import type { NuxtError } from '#app'
 
 const props = defineProps<{
   error: NuxtError
 }>()
-
-const { clearError } = useError()
 
 const statusMessage: Record<number, string> = {
   404: 'Page not found',

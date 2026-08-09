@@ -8,7 +8,7 @@ interface Props {
   readonly?: boolean
   error?: string
   helperText?: string
-  maxlength?: number
+  maxlength?: number | string
 }
 
 const props = withDefaults(defineProps<Props>(), {

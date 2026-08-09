@@ -8,7 +8,7 @@ import { useAccount } from '~/composables/useAccount'
 import { useNetwork } from '~/composables/useNetwork'
 import { isValidAddress } from 'xrpl'
 import type { SubmitResponse } from 'xrpl'
-import { getClient } from '~/services/network'
+import { getClient, NetworkService } from '~/services/network'
 import { shortAddress } from '~/utils/format'
 
 useHead({
@@ -33,11 +33,27 @@ onMounted(async () => {
   try {
     await connectNetwork()
     await fetchInfo(address.value!)
+    await loadFee()
     initialized.value = true
   } catch (e) {
     error.value = 'Failed to connect to network'
   }
 })
+
+const TX_FEE_FALLBACK = '0.000012'
+const networkFee = ref(TX_FEE_FALLBACK)
+
+async function loadFee() {
+  try {
+    const drops = await new NetworkService().getFee()
+    const parsed = Number(drops)
+    if (!isNaN(parsed) && parsed > 0) {
+      networkFee.value = (parsed / 1_000_000).toFixed(6)
+    }
+  } catch {
+    // keep fallback fee
+  }
+}
 
 const balanceXrp = computed(() => {
   if (!info.value) return '0'
@@ -63,7 +79,6 @@ const isAddressValid = computed(() => {
 })
 
 const DEST_TAG_MAX = 4294967295
-const TX_FEE = '0.000012'
 
 const isDestinationTagValid = computed(() => {
   if (!destinationTag.value) return true
@@ -88,12 +103,14 @@ async function confirmSend() {
 
   try {
     const drops = Math.round(Number(amount.value) * 1_000_000).toString()
+    const feeDrops = Math.round(Number(networkFee.value) * 1_000_000).toString()
 
     const tx: Record<string, unknown> = {
       TransactionType: 'Payment',
       Account: address.value,
       Destination: destination.value.trim(),
       Amount: drops,
+      Fee: feeDrops,
     }
 
     if (destinationTag.value) {
@@ -123,7 +140,7 @@ async function confirmSend() {
 
     const result = await signTransaction(tx)
 
-    if (connectorType === 'secret') {
+    if (connectorType.value === 'secret') {
       const client = getClient()
       const submitResponse = await client.request<SubmitResponse>({
         command: 'submit',
@@ -225,7 +242,7 @@ function setMaxAmount() {
         </div>
         <div class="mt-2 flex items-center justify-between text-sm">
           <span class="text-text-secondary dark:text-text-secondary-dark">Estimated Fee</span>
-          <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ TX_FEE }} XRP</span>
+          <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ networkFee }} XRP</span>
         </div>
       </div>
 
@@ -239,6 +256,14 @@ function setMaxAmount() {
         <FontAwesomeIcon icon="fa-solid fa-paper-plane" class="h-4 w-4" />
         Send {{ amount ? `${amount} XRP` : 'XRP' }}
       </BaseButton>
+
+      <p
+        v-if="submitting && connectorType === 'xaman'"
+        class="flex items-center justify-center gap-2 text-center text-sm text-text-secondary dark:text-text-secondary-dark"
+      >
+        <BaseSpinner size="sm" />
+        Waiting for approval in Xaman...
+      </p>
     </form>
 
     <div v-else-if="!initialized && !error" class="flex justify-center py-8">
@@ -271,7 +296,7 @@ function setMaxAmount() {
       </div>
       <div class="flex items-center justify-between text-sm">
         <span class="text-text-secondary dark:text-text-secondary-dark">Fee</span>
-        <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ TX_FEE }} XRP</span>
+        <span class="font-medium text-text-primary dark:text-text-primary-dark">{{ networkFee }} XRP</span>
       </div>
       <div class="mt-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
         <div class="flex items-center gap-2">

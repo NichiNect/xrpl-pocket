@@ -26,6 +26,7 @@
 const toast = useToast()
 const route = useRoute()
 const { online } = useOnline()
+useTheme()
 const navTabs = [
   { label: 'Home', to: '/', icon: 'fa-solid fa-house' },
   { label: 'Wallet', to: '/wallet', icon: 'fa-solid fa-wallet' },

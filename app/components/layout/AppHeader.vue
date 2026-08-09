@@ -19,6 +19,7 @@ const emit = defineEmits<{
     <div class="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
       <button
         v-if="showBack"
+        aria-label="Go back"
         class="flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-alt hover:text-text-primary dark:text-text-secondary-dark dark:hover:bg-surface-alt-dark dark:hover:text-text-primary-dark"
         @click="emit('back')"
       >

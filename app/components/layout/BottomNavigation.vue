@@ -13,12 +13,16 @@ defineProps<Props>()
 </script>
 
 <template>
-  <nav class="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-surface dark:border-border-dark dark:bg-surface-dark">
+  <nav
+    aria-label="Main navigation"
+    class="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] dark:border-border-dark dark:bg-surface-dark"
+  >
     <div class="mx-auto flex max-w-lg">
       <NuxtLink
         v-for="tab in tabs"
         :key="tab.to"
         :to="tab.to"
+        :aria-current="$route.path === tab.to ? 'page' : undefined"
         class="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium transition-colors"
         :class="[
           $route.path === tab.to

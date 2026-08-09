@@ -4,7 +4,6 @@ definePageMeta({
 })
 
 import { useWallet } from '~/composables/useWallet'
-import { useTheme } from '~/composables/useTheme'
 import QrcodeVue from 'qrcode.vue'
 
 useHead({
@@ -70,7 +69,7 @@ async function copyAddress() {
 
     <div class="flex flex-col items-center gap-6">
       <div
-        class="flex items-center justify-center rounded-2xl bg-surface p-4 shadow-sm dark:bg-surface-dark"
+        class="flex w-full max-w-[288px] items-center justify-center rounded-2xl bg-surface p-4 shadow-sm dark:bg-surface-dark"
       >
         <QrcodeVue
           v-if="address"
@@ -78,6 +77,7 @@ async function copyAddress() {
           :size="256"
           level="H"
           render-as="svg"
+          class="h-auto w-full max-w-[256px]"
           :background="qrBackground"
           :foreground="qrForeground"
         />

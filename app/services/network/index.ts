@@ -52,6 +52,10 @@ export class NetworkService {
     return currentClient?.isConnected() ?? false
   }
 
+  async healthCheck(): Promise<boolean> {
+    return currentClient?.healthCheck() ?? false
+  }
+
   getStatus(): string {
     return currentClient?.getStatus() ?? 'disconnected'
   }

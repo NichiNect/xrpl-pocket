@@ -69,7 +69,7 @@ const networkDotColor: Record<NetworkStatus, string> = {
           <span class="text-lg font-medium text-white/70">XRP</span>
         </p>
         <p class="mt-0.5 text-sm text-white/60">
-          ≈ ${{ usdValue ?? '0.00' }} USD
+          ≈ {{ usdValue ?? '—' }}
         </p>
       </template>
 

@@ -20,6 +20,6 @@ export function useOnline() {
   })
 
   return {
-    online: readonly(online),
+    online,
   }
 }

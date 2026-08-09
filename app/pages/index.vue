@@ -8,9 +8,10 @@ import { useNetwork } from '~/composables/useNetwork'
 import { useAccount } from '~/composables/useAccount'
 import { TransactionService } from '~/services/transaction'
 import { isClientInitialized } from '~/services/network'
+import { getXrpPrice, formatFiat } from '~/services/price'
+import { useSettingsStore } from '~/stores/settings'
 import type { Transaction } from '~/types/transaction'
 import type { TokenItem } from '~/components/scaffold/dashboard/TokenList.vue'
-import type { NftItem } from '~/components/scaffold/dashboard/NftSummary.vue'
 import type { TransactionItem } from '~/components/scaffold/dashboard/RecentTransactions.vue'
 import type { QuickAction } from '~/components/scaffold/dashboard/QuickActions.vue'
 
@@ -25,6 +26,7 @@ const {
 } = useWallet()
 
 const { currentNetwork, connected: networkConnected, connect: networkConnect } = useNetwork()
+const settingsStore = useSettingsStore()
 
 useHead({
   title: 'Dashboard | XRPLPocket',
@@ -34,9 +36,10 @@ const { info: accountInfo, lines, fetchInfo, fetchLines, getNftCount } = useAcco
 const loading = ref(true)
 const dashboardError = ref('')
 const tokens = ref<TokenItem[]>([])
-const nfts = ref<NftItem[]>([])
+const nftCount = ref(0)
 const transactions = ref<TransactionItem[]>([])
 const retrying = ref(false)
+const xrpPrice = ref<{ usd: number; idr: number } | null>(null)
 
 const quickActions: QuickAction[] = [
   { label: 'Send', icon: 'fa-solid fa-paper-plane', to: '/send', color: 'info' },
@@ -55,72 +58,75 @@ const balanceXrp = computed(() => {
   return (Number(accountInfo.value.balance) / 1_000_000).toFixed(2)
 })
 
+const usdValue = computed(() => {
+  if (!balanceXrp.value || !xrpPrice.value) return null
+  const price = xrpPrice.value[settingsStore.currency === 'IDR' ? 'idr' : 'usd']
+  return formatFiat(Number(balanceXrp.value) * price, settingsStore.currency)
+})
+
 onMounted(async () => {
   await restoreSession()
 
   try {
     await networkConnect()
-    await Promise.allSettled([
-      loadAccountData(),
-      loadTrustLinesData(),
-      loadNftData(),
-      loadTransactionsData(),
-    ])
+    await loadAll()
   } catch (e) {
     dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
     console.error('Failed to load dashboard data:', e)
+    loading.value = false
+  }
+})
+
+async function loadAll() {
+  loading.value = true
+  dashboardError.value = ''
+
+  const results = await Promise.allSettled([
+    loadAccountData(),
+    loadTrustLinesData(),
+    loadNftData(),
+    loadTransactionsData(),
+    loadPrice(),
+  ])
+
+  const accountTokens = results[0].status === 'fulfilled' ? results[0].value : []
+  const lineTokens = results[1].status === 'fulfilled' ? results[1].value : []
+  tokens.value = [...accountTokens, ...lineTokens]
+
+  if (results.slice(0, 4).some(r => r.status === 'rejected')) {
+    dashboardError.value = 'Some dashboard data could not be loaded. Check your connection and try again.'
   }
 
   loading.value = false
-})
-
-async function loadAccountData() {
-  if (!address.value) return
-  try {
-    const info = await fetchInfo(address.value)
-    if (info) {
-      tokens.value = [
-        {
-          currency: 'XRP',
-          balance: balanceXrp.value ?? '0',
-          usdValue: undefined,
-        },
-      ]
-    }
-  } catch {
-    // account info may fail for fresh accounts
-  }
 }
 
-async function loadTrustLinesData() {
-  if (!address.value) return
-  try {
-    const result = await fetchLines(address.value)
-    for (const line of result) {
-      tokens.value.push({
-        currency: line.currency,
-        issuer: line.account,
-        balance: Number(line.balance).toFixed(6),
-        usdValue: undefined,
-      })
-    }
-  } catch {
-    // trust lines may not load for fresh accounts
-  }
+async function loadAccountData(): Promise<TokenItem[]> {
+  if (!address.value) return []
+  const info = await fetchInfo(address.value)
+  if (!info) return []
+  return [
+    {
+      currency: 'XRP',
+      balance: balanceXrp.value ?? '0',
+      usdValue: undefined,
+    },
+  ]
 }
 
-async function loadNftData() {
+async function loadTrustLinesData(): Promise<TokenItem[]> {
+  if (!address.value) return []
+  const result = await fetchLines(address.value)
+  return result.map(line => ({
+    currency: line.currency,
+    issuer: line.account,
+    balance: Number(line.balance).toFixed(6),
+    usdValue: undefined,
+  }))
+}
+
+async function loadNftData(): Promise<void> {
   if (!address.value) return
-  try {
-    const count = await getNftCount(address.value)
-    if (count > 0) {
-      nfts.value = Array.from({ length: Math.min(count, 6) }, (_, i) => ({
-        id: `nft-${i}`,
-      }))
-    }
-  } catch {
-    // nft count may fail
-  }
+  nftCount.value = await getNftCount(address.value)
 }
 
 function mapTransaction(tx: Transaction): TransactionItem {
@@ -151,11 +157,15 @@ function mapTransaction(tx: Transaction): TransactionItem {
 async function loadTransactionsData() {
   if (!address.value) return
   if (!isClientInitialized()) return
+  const result = await new TransactionService().getHistory({ account: address.value, limit: 6 })
+  transactions.value = result.transactions.slice(0, 5).map(mapTransaction)
+}
+
+async function loadPrice(): Promise<void> {
   try {
-    const result = await new TransactionService().getHistory({ account: address.value, limit: 6 })
-    transactions.value = result.transactions.slice(0, 5).map(mapTransaction)
+    xrpPrice.value = await getXrpPrice()
   } catch {
-    // silently fail for dashboard preview
+    xrpPrice.value = null
   }
 }
 
@@ -165,12 +175,7 @@ async function retryLoad() {
   retrying.value = true
   try {
     await networkConnect()
-    await Promise.allSettled([
-      loadAccountData(),
-      loadTrustLinesData(),
-      loadNftData(),
-      loadTransactionsData(),
-    ])
+    await loadAll()
   } catch (e) {
     dashboardError.value = 'Failed to load dashboard data. Please check your connection.'
     console.error('Failed to load dashboard data:', e)
@@ -183,6 +188,31 @@ async function retryLoad() {
 
 <template>
   <div class="flex flex-col gap-6 pb-6">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-bold text-text-primary dark:text-text-primary-dark">
+          Dashboard
+        </h2>
+        <p class="mt-1 text-sm text-text-secondary dark:text-text-secondary-dark">
+          Your XRP portfolio overview
+        </p>
+      </div>
+      <button
+        v-if="isConnected"
+        class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-alt hover:text-text-primary dark:text-text-secondary-dark dark:hover:bg-surface-alt-dark dark:hover:text-text-primary-dark"
+        :disabled="loading || retrying"
+        aria-label="Refresh dashboard"
+        @click="retryLoad"
+      >
+        <FontAwesomeIcon
+          v-if="!loading && !retrying"
+          icon="fa-solid fa-rotate"
+          class="h-4 w-4"
+        />
+        <BaseSpinner v-else size="sm" />
+      </button>
+    </div>
+
     <div
       v-if="dashboardError"
       class="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
@@ -199,6 +229,7 @@ async function retryLoad() {
     <div class="flex flex-col gap-4">
       <ScaffoldDashboardPortfolioCard
         :xrp-balance="balanceXrp"
+        :usd-value="usdValue"
         :loading="loading || walletStatus === 'locked'"
         :address="address"
         :network-name="currentNetwork?.name ?? 'Unknown'"
@@ -226,7 +257,7 @@ async function retryLoad() {
 
         <BaseCard padding="md">
           <ScaffoldDashboardNftSummary
-            :nfts="nfts"
+            :count="nftCount"
             :loading="loading"
           />
         </BaseCard>
