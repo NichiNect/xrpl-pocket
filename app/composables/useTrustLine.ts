@@ -41,6 +41,7 @@ export function useTrustLine() {
       issuer: string
       limit: string
       ripplingDisabled?: boolean
+      autoSubmit?: boolean
     },
   ): Promise<{ hash: string }> {
     if (!isClientInitialized()) throw new Error('Network not connected')
@@ -64,6 +65,7 @@ export function useTrustLine() {
     params: {
       currency: string
       issuer: string
+      autoSubmit?: boolean
     },
   ): Promise<{ hash: string }> {
     if (!isClientInitialized()) throw new Error('Network not connected')

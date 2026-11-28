@@ -3,6 +3,7 @@ export interface AccountInfo {
   balance: string
   sequence: number
   ownerCount: number
+  activated: boolean
   previousTxnID: string | null
   previousTxnLgrSeq: number | null
   flags: number

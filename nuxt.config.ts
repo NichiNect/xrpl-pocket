@@ -49,7 +49,7 @@ export default defineNuxtConfig({
           + "script-src 'self' 'unsafe-inline'; "
           + "style-src 'self' 'unsafe-inline'; "
           + "img-src 'self' data: https://xumm.app; "
-          + "connect-src 'self' wss: https://xumm.app https://xrpscan.com https://api.coingecko.com; "
+          + "connect-src 'self' wss: https://xumm.app https://xrpscan.com https://api.coingecko.com https://faucet.altnet.rippletest.net https://faucet.devnet.rippletest.net; "
           + "font-src 'self' data:; "
           + "frame-src 'none'; "
           + "form-action 'none';",

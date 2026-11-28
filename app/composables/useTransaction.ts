@@ -23,11 +23,11 @@ export function useTransaction() {
     if (!isClientInitialized()) throw new Error('Network not connected')
     loading.value = true
     error.value = null
+    marker.value = null
     try {
       const result: TransactionResponse = await getService().getHistory({
         account: address,
         limit,
-        marker: marker.value,
       })
       transactions.value = result.transactions
       marker.value = result.marker

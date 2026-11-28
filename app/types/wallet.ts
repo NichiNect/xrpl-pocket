@@ -1,5 +1,5 @@
 import type { ConnectorType, ConnectorAccount } from './connector'
-import type { WalletStatus } from './credential'
+import type { CredentialType, WalletStatus } from './credential'
 
 export interface WalletState {
   status: WalletStatus
@@ -9,6 +9,7 @@ export interface WalletState {
 
 export interface WalletSession {
   connectorType: ConnectorType
+  credentialType: CredentialType
   encryptedCredential: string
   address: string
   publicKey: string

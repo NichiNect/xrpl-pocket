@@ -38,8 +38,8 @@ export class WalletManager {
     return this.xamanConnector
   }
 
-  async connectWithCredential(credential: CredentialInfo): Promise<ConnectorAccount> {
-    const address = await this.walletService.connect(credential)
+  async connectWithCredential(credential: CredentialInfo, password: string): Promise<ConnectorAccount> {
+    const address = await this.walletService.connect(credential, password)
     const pubKey = this.walletService.getPublicKey()!
 
     const signer = async (tx: Record<string, unknown>) => {
@@ -75,20 +75,14 @@ export class WalletManager {
   }
 
   async saveXamanConfig(config: XamanConfig): Promise<void> {
-    const encrypted = await this.walletService.getEncryptionProvider().encrypt(JSON.stringify(config))
-    await this.storage.save(STORAGE_KEY_XAMAN_CONFIG, encrypted)
+    await this.storage.save(STORAGE_KEY_XAMAN_CONFIG, config)
     this.xamanConnector.setConfig(config)
   }
 
   async loadXamanConfig(): Promise<XamanConfig | null> {
-    const encrypted = await this.storage.load<string>(STORAGE_KEY_XAMAN_CONFIG)
-    if (!encrypted) return null
-    try {
-      const decrypted = await this.walletService.getEncryptionProvider().decrypt(encrypted)
-      return JSON.parse(decrypted) as XamanConfig
-    } catch {
-      return null
-    }
+    const stored = await this.storage.load<XamanConfig | string>(STORAGE_KEY_XAMAN_CONFIG)
+    if (!stored || typeof stored === 'string') return null
+    return stored
   }
 
   async hasXamanConfig(): Promise<boolean> {
@@ -118,8 +112,8 @@ export class WalletManager {
     await this.secretConnector.disconnect()
   }
 
-  async unlock(): Promise<ConnectorAccount | null> {
-    const address = await this.walletService.unlock()
+  async unlock(password: string): Promise<ConnectorAccount | null> {
+    const address = await this.walletService.unlock(password)
     if (!address) return null
 
     const pubKey = this.walletService.getPublicKey()!
@@ -129,6 +123,10 @@ export class WalletManager {
     this.secretConnector.setSigner(signer)
     this.secretConnector.setAccountInfo(address, pubKey)
     return this.secretConnector.connect()
+  }
+
+  async revealSecret(password: string): Promise<string> {
+    return this.walletService.revealSecret(password)
   }
 
   async restoreSession(): Promise<WalletServiceStatus | 'xaman'> {

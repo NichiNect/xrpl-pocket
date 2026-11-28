@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { AccountService } from '~/services/account'
 import * as networkModule from '~/services/network'
+import type { XrplClient } from '~/services/xrpl-client'
 
 const mockRequest = vi.fn()
 const mockClient = {
   request: mockRequest,
   isConnected: () => true,
   getStatus: () => 'connected',
-}
+} as unknown as XrplClient
 
 const TEST_ADDRESS = 'rG1QQv2nh2gr7RCZ1P8YYcBUcCCaVq18E'
 
@@ -16,9 +17,9 @@ describe('AccountService', () => {
 
   beforeEach(() => {
     service = new AccountService()
-    vi.mocked(networkModule.getClient).mockReturnValue(mockClient as any)
+    vi.mocked(networkModule.getClient).mockReturnValue(mockClient)
     vi.mocked(networkModule.isClientInitialized).mockReturnValue(true)
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_info') {
         return {
           result: {
@@ -35,7 +36,7 @@ describe('AccountService', () => {
         }
       }
       if (req.command === 'server_state') {
-        return { result: { state: { validated_ledger: { reserve_base: 10, reserve_inc: 2 } } } }
+        return { result: { state: { validated_ledger: { reserve_base: 1000000, reserve_inc: 200000 } } } }
       }
       if (req.command === 'account_lines') {
         return { result: { lines: [] } }
@@ -54,17 +55,37 @@ describe('AccountService', () => {
     expect(info.balance).toBe('1000000000')
     expect(info.sequence).toBe(12345)
     expect(info.ownerCount).toBe(3)
+    expect(info.activated).toBe(true)
     expect(info.flags).toBe(0)
     expect(info.previousTxnID).toBe('abc')
     expect(info.previousTxnLgrSeq).toBe(500)
   })
 
-  it('getInfo computes reserve correctly (base + ownerCount * ownerReserve)', async () => {
+  it('getInfo converts server_state reserve from drops to XRP correctly', async () => {
     const info = await service.getInfo(TEST_ADDRESS)
 
-    expect(info.reserve.base).toBe(10)
-    expect(info.reserve.ownerReserve).toBe(2)
-    expect(info.reserve.total).toBe(16)
+    expect(info.reserve.base).toBe(1)
+    expect(info.reserve.ownerReserve).toBe(0.2)
+    expect(info.reserve.total).toBe(1.6)
+  })
+
+  it('getInfo handles actNotFound as an unfunded/not-activated account', async () => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
+      if (req.command === 'account_info') {
+        throw Object.assign(new Error('Account not found'), { data: { error: 'actNotFound' } })
+      }
+      if (req.command === 'server_state') {
+        return { result: { state: { validated_ledger: { reserve_base: 1000000, reserve_inc: 200000 } } } }
+      }
+      return { result: {} }
+    })
+
+    const info = await service.getInfo(TEST_ADDRESS)
+
+    expect(info.activated).toBe(false)
+    expect(info.balance).toBe('0')
+    expect(info.reserve.base).toBe(1)
+    expect(info.reserve.total).toBe(1)
   })
 
   it('getBalance delegates to getInfo and returns balance string', async () => {
@@ -80,7 +101,7 @@ describe('AccountService', () => {
   })
 
   it('getLines parses line fields correctly when lines are returned', async () => {
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_lines') {
         return {
           result: {
@@ -124,7 +145,7 @@ describe('AccountService', () => {
   })
 
   it('getNftCount returns count from account_nfts', async () => {
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_nfts') {
         return {
           result: {

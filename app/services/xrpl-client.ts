@@ -1,19 +1,38 @@
-import type { Request as XrplRequest } from 'xrpl'
+import type { Request as XrplRequest, SubmittableTransaction, TxResponse } from 'xrpl'
 import { Client } from 'xrpl'
 
 export type XrplClientStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
+
+const CONNECT_TIMEOUT_MS = 10_000
+const DISCONNECT_TIMEOUT_MS = 3_000
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    promise.then(
+      (val) => { clearTimeout(timer); resolve(val) },
+      (err) => { clearTimeout(timer); reject(err) },
+    )
+  })
+}
 
 export class XrplClient {
   private client: Client | null = null
   private wsUrl: string
   private status: XrplClientStatus = 'disconnected'
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private connectPromise: Promise<void> | null = null
+  private manualDisconnect = false
   private maxReconnectAttempts = 5
   private reconnectAttempts = 0
   private reconnectDelay = 2000
 
   constructor(wsUrl: string) {
     this.wsUrl = wsUrl
+  }
+
+  getWsUrl(): string {
+    return this.wsUrl
   }
 
   getStatus(): XrplClientStatus {
@@ -26,29 +45,71 @@ export class XrplClient {
 
   async connect(): Promise<void> {
     if (this.client?.isConnected()) {
+      this.status = 'connected'
       return
     }
+    if (this.connectPromise) {
+      return this.connectPromise
+    }
+
+    this.manualDisconnect = false
     this.status = 'connecting'
-    this.client = new Client(this.wsUrl)
 
-    await this.client.connect()
-    this.status = 'connected'
-    this.reconnectAttempts = 0
+    const client = new Client(this.wsUrl, { connectionTimeout: CONNECT_TIMEOUT_MS })
+    this.client = client
 
-    this.client.on('disconnected', () => {
-      this.status = 'disconnected'
-      this.scheduleReconnect()
-    })
+    this.connectPromise = (async () => {
+      try {
+        await withTimeout(
+          client.connect(),
+          CONNECT_TIMEOUT_MS + 2000,
+          `Connection to ${this.wsUrl} timed out`,
+        )
+
+        if (this.manualDisconnect || this.client !== client) {
+          await client.disconnect().catch(() => {})
+          return
+        }
+
+        this.status = 'connected'
+        this.reconnectAttempts = 0
+
+        client.on('disconnected', () => {
+          if (this.manualDisconnect || this.client !== client) return
+          this.status = 'disconnected'
+          this.scheduleReconnect()
+        })
+      } catch (err) {
+        if (this.client === client) {
+          this.status = 'error'
+          this.client = null
+        }
+        client.disconnect().catch(() => {})
+        throw err
+      } finally {
+        this.connectPromise = null
+      }
+    })()
+
+    return this.connectPromise
   }
 
   async disconnect(): Promise<void> {
+    this.manualDisconnect = true
     this.cancelReconnect()
     this.reconnectAttempts = 0
-    if (this.client) {
-      await this.client.disconnect()
-      this.client = null
-    }
+    const client = this.client
+    this.client = null
+    this.connectPromise = null
     this.status = 'disconnected'
+
+    if (client) {
+      await withTimeout(
+        client.disconnect(),
+        DISCONNECT_TIMEOUT_MS,
+        'Disconnect timed out',
+      ).catch(() => {})
+    }
   }
 
   async request<T = unknown>(request: Record<string, unknown>): Promise<T> {
@@ -58,13 +119,29 @@ export class XrplClient {
     return this.client.request(request as XrplRequest) as Promise<T>
   }
 
+  async autofill<T extends Record<string, unknown>>(tx: T): Promise<T> {
+    if (!this.client) {
+      throw new Error('XRPL client is not connected')
+    }
+    return this.client.autofill(tx as unknown as SubmittableTransaction) as unknown as Promise<T>
+  }
+
+  async submitAndWait(txBlob: string): Promise<TxResponse> {
+    if (!this.client) {
+      throw new Error('XRPL client is not connected')
+    }
+    return this.client.submitAndWait(txBlob)
+  }
+
   private scheduleReconnect(): void {
+    if (this.manualDisconnect) return
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       this.status = 'error'
       return
     }
     this.cancelReconnect()
     this.reconnectTimer = setTimeout(async () => {
+      if (this.manualDisconnect) return
       this.reconnectAttempts++
       try {
         await this.connect()

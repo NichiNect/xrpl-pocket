@@ -10,6 +10,7 @@ import { TransactionService } from '~/services/transaction'
 import { isClientInitialized } from '~/services/network'
 import { getXrpPrice, formatFiat } from '~/services/price'
 import { useSettingsStore } from '~/stores/settings'
+import { dropsToXrp } from 'xrpl'
 import type { Transaction } from '~/types/transaction'
 import type { TokenItem } from '~/components/scaffold/dashboard/TokenList.vue'
 import type { TransactionItem } from '~/components/scaffold/dashboard/RecentTransactions.vue'
@@ -19,7 +20,6 @@ const {
   status: walletStatus,
   account,
   isConnected,
-  isLocked,
   address,
   connectorType,
   restoreSession,
@@ -31,7 +31,7 @@ const settingsStore = useSettingsStore()
 useHead({
   title: 'Dashboard | XRPLPocket',
 })
-const { info: accountInfo, lines, fetchInfo, fetchLines, getNftCount } = useAccount()
+const { info: accountInfo, fetchInfo, fetchLines, getNftCount } = useAccount()
 
 const loading = ref(true)
 const dashboardError = ref('')
@@ -50,12 +50,12 @@ const quickActions: QuickAction[] = [
 
 const networkStatus = computed(() => {
   if (!currentNetwork.value) return 'disconnected' as const
-  return networkConnected ? 'connected' as const : 'connecting' as const
+  return networkConnected.value ? 'connected' as const : 'connecting' as const
 })
 
 const balanceXrp = computed(() => {
   if (!accountInfo.value) return null
-  return (Number(accountInfo.value.balance) / 1_000_000).toFixed(2)
+  return Number(dropsToXrp(accountInfo.value.balance)).toFixed(2)
 })
 
 const usdValue = computed(() => {
@@ -103,7 +103,7 @@ async function loadAll() {
 async function loadAccountData(): Promise<TokenItem[]> {
   if (!address.value) return []
   const info = await fetchInfo(address.value)
-  if (!info) return []
+  if (!info || !info.activated) return []
   return [
     {
       currency: 'XRP',
@@ -142,14 +142,19 @@ function mapTransaction(tx: Transaction): TransactionItem {
     NFTokenAcceptOffer: 'offer',
     NFTokenCancelOffer: 'offer',
   }
+  const isPayment = tx.type === 'Payment'
+  const direction = isPayment && address.value
+    ? (tx.account === address.value ? 'sent' as const : 'received' as const)
+    : undefined
   return {
     id: tx.hash,
     hash: tx.hash,
     type: typeMap[tx.type] ?? 'other',
     status: tx.result === 'tesSUCCESS' ? 'confirmed' : tx.result.startsWith('tec') ? 'failed' : 'pending',
+    direction,
     amount: tx.amount,
     currency: tx.currency,
-    counterparty: tx.destination,
+    counterparty: direction === 'received' ? tx.account : tx.destination,
     timestamp: tx.date,
   }
 }
@@ -158,7 +163,7 @@ async function loadTransactionsData() {
   if (!address.value) return
   if (!isClientInitialized()) return
   const result = await new TransactionService().getHistory({ account: address.value, limit: 6 })
-  transactions.value = result.transactions.slice(0, 5).map(mapTransaction)
+  transactions.value = result.transactions.map(mapTransaction)
 }
 
 async function loadPrice(): Promise<void> {
@@ -209,7 +214,10 @@ async function retryLoad() {
           icon="fa-solid fa-rotate"
           class="h-4 w-4"
         />
-        <BaseSpinner v-else size="sm" />
+        <BaseSpinner
+          v-else
+          size="sm"
+        />
       </button>
     </div>
 
@@ -217,13 +225,41 @@ async function retryLoad() {
       v-if="dashboardError"
       class="rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger"
     >
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <span>{{ dashboardError }}</span>
-        <BaseButton variant="ghost" size="sm" :loading="retrying" @click="retryLoad">
-          <FontAwesomeIcon icon="fa-solid fa-rotate" class="h-3.5 w-3.5" />
+        <BaseButton
+          variant="ghost"
+          size="sm"
+          :loading="retrying"
+          @click="retryLoad"
+        >
+          <FontAwesomeIcon
+            icon="fa-solid fa-rotate"
+            class="h-3.5 w-3.5"
+          />
           Retry
         </BaseButton>
       </div>
+    </div>
+
+    <div
+      v-if="!loading && accountInfo && !accountInfo.activated"
+      class="flex items-center justify-between gap-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm"
+    >
+      <div>
+        <p class="font-medium text-text-primary dark:text-text-primary-dark">
+          Account not yet activated
+        </p>
+        <p class="mt-0.5 text-xs text-text-secondary dark:text-text-secondary-dark">
+          Fund this address with at least {{ accountInfo.reserve.base }} XRP to activate it on {{ currentNetwork?.name ?? 'XRPL' }}.
+        </p>
+      </div>
+      <NuxtLink
+        to="/wallet"
+        class="flex-shrink-0 text-xs font-medium text-primary hover:underline"
+      >
+        Manage Wallet
+      </NuxtLink>
     </div>
 
     <div class="flex flex-col gap-4">
@@ -240,6 +276,7 @@ async function retryLoad() {
           <ScaffoldDashboardQuickActions
             v-if="isConnected"
             :actions="quickActions"
+            on-primary
             class="mt-5"
           />
         </template>

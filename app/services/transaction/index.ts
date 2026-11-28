@@ -1,12 +1,43 @@
 import { getClient } from '../network'
 import type { Transaction, TransactionDetails, TransactionRequest, TransactionResponse } from '~/types/transaction'
+import { dropsToXrp } from 'xrpl'
 import type { AccountTxResponse, TxResponse } from 'xrpl'
 
-const DROPS_PER_XRP = 1_000_000
+interface IssuedCurrencyAmount {
+  value?: string
+  currency?: string
+  issuer?: string
+}
 
-function dropsToXrp(drops: string | number): string {
-  const num = typeof drops === 'string' ? Number(drops) : drops
-  return (num / DROPS_PER_XRP).toFixed(6)
+interface RawTxObject {
+  hash?: string
+  ledger_index?: number
+  date?: number
+  TransactionType?: string
+  Fee?: string
+  Account?: string
+  Destination?: string
+  Amount?: string | IssuedCurrencyAmount
+  DestinationTag?: number
+  SourceTag?: number
+}
+
+interface RawTxMeta {
+  TransactionResult?: string
+  delivered_amount?: string | IssuedCurrencyAmount
+}
+
+interface RawAccountTxWrapper {
+  tx?: RawTxObject
+  tx_json?: RawTxObject
+  meta?: RawTxMeta | string
+  hash?: string
+  ledger_index?: number
+  date?: number
+}
+
+function formatDrops(drops: string | number): string {
+  return Number(dropsToXrp(drops)).toFixed(6)
 }
 
 function parseDate(closeTime: number | undefined): string {
@@ -15,15 +46,30 @@ function parseDate(closeTime: number | undefined): string {
   return new Date(unixEpoch * 1000).toISOString()
 }
 
-function parseAmount(amount: any): { value: string; currency: string; issuer?: string } {
+function parseAmount(amount: string | IssuedCurrencyAmount | undefined): { value: string; currency: string; issuer?: string } | null {
+  if (!amount) return null
   if (typeof amount === 'string') {
-    return { value: dropsToXrp(amount), currency: 'XRP' }
+    if (amount === 'unavailable') return null
+    return { value: formatDrops(amount), currency: 'XRP' }
   }
   return {
     value: amount.value ?? '0',
     currency: amount.currency ?? 'Unknown',
     issuer: amount.issuer,
   }
+}
+
+function resolvePaymentAmount(tx: RawTxObject, meta: RawTxMeta): { value: string; currency: string; issuer?: string } | null {
+  if (tx.TransactionType === 'Payment' && meta.delivered_amount && meta.delivered_amount !== 'unavailable') {
+    return parseAmount(meta.delivered_amount)
+  }
+  return parseAmount(tx.Amount)
+}
+
+function isAccountNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { data?: { error?: string }; message?: string }
+  return e.data?.error === 'actNotFound' || (typeof e.message === 'string' && e.message.includes('actNotFound'))
 }
 
 export class TransactionService {
@@ -42,20 +88,34 @@ export class TransactionService {
       params.marker = request.marker
     }
 
-    const response = await client.request<AccountTxResponse>(params)
+    let response: AccountTxResponse
+    try {
+      response = await client.request<AccountTxResponse>(params)
+    } catch (err) {
+      if (isAccountNotFoundError(err)) {
+        return {
+          transactions: [],
+          marker: null,
+          ledgerIndexMin: 0,
+          ledgerIndexMax: 0,
+        }
+      }
+      throw err
+    }
 
     const result = response.result
-    const transactions: Transaction[] = (result.transactions ?? []).map((txWrapper: any) => {
+    const rawList = (result.transactions ?? []) as unknown as RawAccountTxWrapper[]
+    const transactions: Transaction[] = rawList.map((txWrapper) => {
       const tx = txWrapper.tx ?? txWrapper.tx_json ?? {}
-      const meta = txWrapper.meta ?? {}
-      const amount = tx.Amount ? parseAmount(tx.Amount) : null
+      const meta: RawTxMeta = typeof txWrapper.meta === 'object' && txWrapper.meta !== null ? txWrapper.meta : {}
+      const amount = resolvePaymentAmount(tx, meta)
 
       return {
         hash: tx.hash ?? txWrapper.hash ?? '',
         ledgerIndex: txWrapper.ledger_index ?? tx.ledger_index ?? 0,
         date: parseDate(tx.date ?? txWrapper.date),
         type: tx.TransactionType ?? 'Unknown',
-        fee: tx.Fee ? dropsToXrp(tx.Fee) : '0',
+        fee: tx.Fee ? formatDrops(tx.Fee) : '0',
         result: meta.TransactionResult ?? 'tesSUCCESS',
         account: tx.Account ?? '',
         destination: tx.Destination,
@@ -82,27 +142,29 @@ export class TransactionService {
       transaction: hash,
     })
 
-    const result = response.result
-    const tx = result.tx_json as Record<string, unknown>
-    const amount = tx.Amount ? parseAmount(tx.Amount) : null
-    const meta = typeof result.meta === 'object' ? (result.meta as unknown as Record<string, unknown>) : {}
+    const result = response.result as unknown as Record<string, unknown>
+    const tx = (result.tx_json ?? result) as RawTxObject
+    const metaObj = typeof result.meta === 'object' && result.meta !== null
+      ? (result.meta as Record<string, unknown>)
+      : {}
+    const amount = resolvePaymentAmount(tx, metaObj as RawTxMeta)
 
     return {
-      hash: result.hash ?? hash,
-      ledgerIndex: result.ledger_index ?? 0,
-      date: parseDate(result.date),
-      type: tx.TransactionType as string ?? 'Unknown',
-      fee: tx.Fee ? dropsToXrp(tx.Fee as string) : '0',
-      result: (meta.TransactionResult as string) ?? 'tesSUCCESS',
-      account: tx.Account as string ?? '',
-      destination: tx.Destination as string | undefined,
+      hash: (result.hash as string | undefined) ?? tx.hash ?? hash,
+      ledgerIndex: (result.ledger_index as number | undefined) ?? tx.ledger_index ?? 0,
+      date: parseDate((result.date as number | undefined) ?? tx.date),
+      type: tx.TransactionType ?? 'Unknown',
+      fee: tx.Fee ? formatDrops(tx.Fee) : '0',
+      result: (metaObj.TransactionResult as string | undefined) ?? 'tesSUCCESS',
+      account: tx.Account ?? '',
+      destination: tx.Destination,
       amount: amount?.value,
       currency: amount?.currency,
       issuer: amount?.issuer,
-      destinationTag: tx.DestinationTag as number | undefined,
-      sourceTag: tx.SourceTag as number | undefined,
-      raw: result as unknown as Record<string, unknown>,
-      meta: meta,
+      destinationTag: tx.DestinationTag,
+      sourceTag: tx.SourceTag,
+      raw: result,
+      meta: metaObj,
     }
   }
 

@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { TransactionService } from '~/services/transaction'
 import * as networkModule from '~/services/network'
+import type { XrplClient } from '~/services/xrpl-client'
 
 const mockRequest = vi.fn()
 const mockClient = {
   request: mockRequest,
   isConnected: () => true,
   getStatus: () => 'connected',
-}
+} as unknown as XrplClient
 
 const TEST_ADDRESS = 'rG1QQv2nh2gr7RCZ1P8YYcBUcCCaVq18E'
 
@@ -16,9 +17,9 @@ describe('TransactionService', () => {
 
   beforeEach(() => {
     service = new TransactionService()
-    vi.mocked(networkModule.getClient).mockReturnValue(mockClient as any)
+    vi.mocked(networkModule.getClient).mockReturnValue(mockClient)
     vi.mocked(networkModule.isClientInitialized).mockReturnValue(true)
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_tx') {
         return { result: { transactions: [], marker: null, ledger_index_min: 0, ledger_index_max: 0 } }
       }
@@ -56,7 +57,7 @@ describe('TransactionService', () => {
     const txDate = 700000000
     const expectedDate = new Date((txDate + 946684800) * 1000).toISOString()
 
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_tx') {
         return {
           result: {
@@ -87,7 +88,7 @@ describe('TransactionService', () => {
     const result = await service.getHistory({ account: TEST_ADDRESS })
 
     expect(result.transactions).toHaveLength(1)
-    const tx = result.transactions[0]
+    const tx = result.transactions[0]!
     expect(tx.hash).toBe(txHash)
     expect(tx.type).toBe('Payment')
     expect(tx.account).toBe('rSender')
@@ -98,8 +99,8 @@ describe('TransactionService', () => {
     expect(tx.result).toBe('tesSUCCESS')
   })
 
-  it('getHistory parses Amount as XRP drops correctly', async () => {
-    mockRequest.mockImplementation(async (req: any) => {
+  it('getHistory prefers meta.delivered_amount over tx.Amount for partial payments', async () => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_tx') {
         return {
           result: {
@@ -109,11 +110,14 @@ describe('TransactionService', () => {
                   TransactionType: 'Payment',
                   Account: 'rSender',
                   Destination: 'rReceiver',
-                  Amount: '1000000',
+                  Amount: '1000000000',
                   Fee: '10',
-                  hash: 'txHash2',
+                  hash: 'txPartial',
                 },
-                meta: { TransactionResult: 'tesSUCCESS' },
+                meta: {
+                  TransactionResult: 'tesSUCCESS',
+                  delivered_amount: '500000',
+                },
                 ledger_index: 101,
                 date: 700000000,
               },
@@ -129,8 +133,8 @@ describe('TransactionService', () => {
 
     const result = await service.getHistory({ account: TEST_ADDRESS })
 
-    const tx = result.transactions[0]
-    expect(tx.amount).toBe('1.000000')
+    const tx = result.transactions[0]!
+    expect(tx.amount).toBe('0.500000')
     expect(tx.currency).toBe('XRP')
   })
 
@@ -157,7 +161,7 @@ describe('TransactionService', () => {
   })
 
   it('getPaymentHistory delegates to getHistory', async () => {
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_tx') {
         return {
           result: {
@@ -188,11 +192,11 @@ describe('TransactionService', () => {
     const transactions = await service.getPaymentHistory(TEST_ADDRESS, 10)
 
     expect(transactions).toHaveLength(1)
-    expect(transactions[0].hash).toBe('txHash1')
+    expect(transactions[0]!.hash).toBe('txHash1')
   })
 
   it('getHistory preserves tec result prefix', async () => {
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_tx') {
         return {
           result: {
@@ -221,11 +225,11 @@ describe('TransactionService', () => {
     })
 
     const result = await service.getHistory({ account: TEST_ADDRESS })
-    expect(result.transactions[0].result).toBe('tecUNFUNDED_PAYMENT')
+    expect(result.transactions[0]!.result).toBe('tecUNFUNDED_PAYMENT')
   })
 
   it('getHistory preserves tef result prefix', async () => {
-    mockRequest.mockImplementation(async (req: any) => {
+    mockRequest.mockImplementation(async (req: Record<string, unknown>) => {
       if (req.command === 'account_tx') {
         return {
           result: {
@@ -254,6 +258,6 @@ describe('TransactionService', () => {
     })
 
     const result = await service.getHistory({ account: TEST_ADDRESS })
-    expect(result.transactions[0].result).toBe('tefPAST_SEQ')
+    expect(result.transactions[0]!.result).toBe('tefPAST_SEQ')
   })
 })

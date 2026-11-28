@@ -48,7 +48,9 @@ export async function getXrpPrice(): Promise<XrpPrice> {
     return { usd: cached.usd, idr: cached.idr }
   }
 
-  const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ripple&vs_currencies=usd,idr')
+  const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ripple&vs_currencies=usd,idr', {
+    signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(5000) : undefined,
+  })
   if (!res.ok) {
     throw new Error('Failed to fetch XRP price')
   }

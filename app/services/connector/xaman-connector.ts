@@ -76,7 +76,11 @@ export class XamanConnector implements Connector {
     }
 
     if (network) {
-      options.networkID = network.id === 'mainnet' ? 0 : 1
+      options.force_network = network.id === 'mainnet'
+        ? 'MAINNET'
+        : network.id === 'devnet'
+          ? 'DEVNET'
+          : 'TESTNET'
     }
 
     if (this._userToken) {
@@ -139,7 +143,7 @@ export class XamanConnector implements Connector {
               type: 'xaman',
             }
             this.account = account
-            this._userToken = status.meta.immutable ? status.response.account : null
+            this._userToken = status.application?.issued_user_token ?? null
 
             const session: XamanSession = {
               address: account.address,

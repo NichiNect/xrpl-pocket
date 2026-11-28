@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useId } from 'vue'
+
 interface Props {
   modelValue: string
   label?: string
@@ -9,6 +11,8 @@ interface Props {
   error?: string
   helperText?: string
   maxlength?: number | string
+  autocomplete?: string
+  inputmode?: 'none' | 'text' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal' | 'search'
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -23,7 +27,7 @@ const emit = defineEmits<{
   focus: [event: FocusEvent]
 }>()
 
-const uid = `base-input-${Math.random().toString(36).slice(2, 9)}`
+const uid = useId()
 
 function handleInput(event: Event) {
   const target = event.target as HTMLInputElement
@@ -33,14 +37,19 @@ function handleInput(event: Event) {
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <label
-      v-if="label"
-      :for="uid"
+    <div
+      v-if="label || $slots['label-end']"
       class="flex items-center justify-between text-sm font-medium text-text-primary dark:text-text-primary-dark"
     >
-      <span>{{ label }}</span>
+      <label
+        v-if="label"
+        :for="uid"
+      >
+        {{ label }}
+      </label>
+      <span v-else />
       <slot name="label-end" />
-    </label>
+    </div>
     <input
       :id="uid"
       :type="type"
@@ -51,6 +60,8 @@ function handleInput(event: Event) {
       :aria-invalid="!!error"
       :aria-describedby="error || helperText ? uid + '-msg' : undefined"
       :maxlength="maxlength"
+      :autocomplete="autocomplete"
+      :inputmode="inputmode"
       class="rounded-lg border bg-surface px-3 py-2 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-primary dark:bg-surface-dark dark:text-text-primary-dark dark:placeholder:text-text-muted-dark"
       :class="[
         error ? 'border-danger' : 'border-border dark:border-border-dark',

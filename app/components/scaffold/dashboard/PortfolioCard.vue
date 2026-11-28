@@ -78,6 +78,8 @@ const networkDotColor: Record<NetworkStatus, string> = {
         <span>{{ address ? shortAddress(address) : 'Not connected' }}</span>
         <button
           v-if="address"
+          type="button"
+          :aria-label="copied ? 'Address copied' : 'Copy wallet address'"
           class="ml-1 text-white/80 transition-colors hover:text-white"
           @click="handleCopyAddress"
         >

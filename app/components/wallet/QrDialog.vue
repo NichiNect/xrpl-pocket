@@ -88,7 +88,6 @@ const qrImageUrl = computed(() => props.payload?.qrPng ?? null)
         <BaseButton
           variant="danger"
           block
-          :loading="loading"
           @click="onCancel"
         >
           Cancel

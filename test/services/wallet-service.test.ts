@@ -7,8 +7,8 @@ const { mockSave, mockLoad, mockRemove, mockEncrypt, mockDecrypt } = vi.hoisted(
   mockSave: vi.fn<[string, unknown], Promise<void>>().mockResolvedValue(undefined),
   mockLoad: vi.fn<[string], Promise<unknown>>().mockResolvedValue(null),
   mockRemove: vi.fn<[string], Promise<void>>().mockResolvedValue(undefined),
-  mockEncrypt: vi.fn<[string], Promise<string>>().mockResolvedValue('encrypted-data'),
-  mockDecrypt: vi.fn<[string], Promise<string>>().mockResolvedValue('decrypted-data'),
+  mockEncrypt: vi.fn<[string, string], Promise<string>>().mockResolvedValue('encrypted-data'),
+  mockDecrypt: vi.fn<[string, string], Promise<string>>().mockResolvedValue('decrypted-data'),
 }))
 
 vi.mock('~/services/storage/indexed-db', () => ({
@@ -21,6 +21,7 @@ vi.mock('~/services/storage/indexed-db', () => ({
 }))
 
 vi.mock('~/services/encryption/encryption', () => ({
+  clearLegacyEncryptionKey: vi.fn(),
   WebCryptoEncryption: class {
     encrypt = mockEncrypt
     decrypt = mockDecrypt
@@ -32,7 +33,7 @@ const mockDeriveWallet = vi.hoisted(() =>
     address: 'rG1QQv2nh2gr7RCZ1P8YYcBUcCCaVq18E',
     publicKey: 'ED9431C5F12D0B6F7A3F2B1E8C9D0A4B5C6D7E8F9A0B1C2D3E4F5A6B7C8D9E0F',
     privateKey: 'EDB1C2D3E4F5A6B7C8D9E0F1A2B3C4D5E6F7A8B9C0D1E2F3A4B5C6D7E8F9A0',
-  })
+  }),
 )
 
 vi.mock('~/services/credential-detector', () => ({
@@ -41,6 +42,7 @@ vi.mock('~/services/credential-detector', () => ({
 
 const TEST_ADDRESS = 'rG1QQv2nh2gr7RCZ1P8YYcBUcCCaVq18E'
 const TEST_PUBLIC_KEY = 'ED9431C5F12D0B6F7A3F2B1E8C9D0A4B5C6D7E8F9A0B1C2D3E4F5A6B7C8D9E0F'
+const TEST_PASSWORD = 'super-secret-password'
 
 const testCredential: CredentialInfo = {
   type: CredentialType.Ed25519Seed,
@@ -58,7 +60,7 @@ describe('WalletService', () => {
     mockEncrypt.mockClear()
     mockDecrypt.mockClear()
     vi.mocked(mockEncrypt).mockResolvedValue('encrypted-data')
-    vi.mocked(mockDecrypt).mockResolvedValue('decrypted-data')
+    vi.mocked(mockDecrypt).mockResolvedValue('sEdTestSeed')
     vi.mocked(mockDeriveWallet).mockReturnValue({
       address: TEST_ADDRESS,
       publicKey: TEST_PUBLIC_KEY,
@@ -71,32 +73,33 @@ describe('WalletService', () => {
     expect(service.getStatus()).toBe('disconnected')
   })
 
-  it('connect with valid credential returns address', async () => {
-    const address = await service.connect(testCredential)
+  it('connect with valid credential and password returns address', async () => {
+    const address = await service.connect(testCredential, TEST_PASSWORD)
 
     expect(address).toBe(TEST_ADDRESS)
     expect(service.getStatus()).toBe('connected')
   })
 
-  it('connect saves session to IndexedDB', async () => {
-    await service.connect(testCredential)
+  it('connect saves encrypted session with credentialType to IndexedDB', async () => {
+    await service.connect(testCredential, TEST_PASSWORD)
 
-    expect(mockEncrypt).toHaveBeenCalledWith('sEdTestSeed')
+    expect(mockEncrypt).toHaveBeenCalledWith('sEdTestSeed', TEST_PASSWORD)
     expect(mockSave).toHaveBeenCalledWith('wallet-session', expect.objectContaining({
       connectorType: 'secret',
+      credentialType: CredentialType.Ed25519Seed,
       address: TEST_ADDRESS,
       publicKey: TEST_PUBLIC_KEY,
     }))
   })
 
   it('getAddress returns the connected address', async () => {
-    await service.connect(testCredential)
+    await service.connect(testCredential, TEST_PASSWORD)
 
     expect(service.getAddress()).toBe(TEST_ADDRESS)
   })
 
   it('getPublicKey returns the connected public key', async () => {
-    await service.connect(testCredential)
+    await service.connect(testCredential, TEST_PASSWORD)
 
     expect(service.getPublicKey()).toBe(TEST_PUBLIC_KEY)
   })
@@ -105,8 +108,8 @@ describe('WalletService', () => {
     await expect(service.signTransaction({})).rejects.toThrow('Wallet is not connected')
   })
 
-  it('disconnect clears wallet and removes session', async () => {
-    await service.connect(testCredential)
+  it('disconnect clears wallet and removes session and legacy keys', async () => {
+    await service.connect(testCredential, TEST_PASSWORD)
     expect(service.getAddress()).toBe(TEST_ADDRESS)
 
     await service.disconnect()
@@ -114,35 +117,58 @@ describe('WalletService', () => {
     expect(service.getAddress()).toBeNull()
     expect(service.getStatus()).toBe('disconnected')
     expect(mockRemove).toHaveBeenCalledWith('wallet-session')
+    expect(mockRemove).toHaveBeenCalledWith('wallet-encrypted')
     expect(mockRemove).toHaveBeenCalledWith('wallet-credential-type')
   })
 
-  it('lock encrypts credential and nulls wallet', async () => {
-    await service.connect(testCredential)
+  it('lock clears in-memory wallet without storing plaintext key', async () => {
+    await service.connect(testCredential, TEST_PASSWORD)
     expect(service.getStatus()).toBe('connected')
 
     await service.lock()
 
-    expect(mockEncrypt).toHaveBeenCalledWith('sEdTestSeed')
-    expect(mockSave).toHaveBeenCalledWith('wallet-credential-type', CredentialType.Ed25519Seed)
-    expect(mockSave).toHaveBeenCalledWith('wallet-encrypted', 'encrypted-data')
     expect(service.getAddress()).toBeNull()
     expect(service.getStatus()).toBe('disconnected')
   })
 
-  it('unlock restores wallet from encrypted storage', async () => {
+  it('unlock restores wallet from encrypted session using password', async () => {
     vi.mocked(mockLoad).mockImplementation(async (key: string) => {
-      if (key === 'wallet-encrypted') return 'encrypted-credential'
-      if (key === 'wallet-credential-type') return CredentialType.Ed25519Seed
+      if (key === 'wallet-session') {
+        return {
+          connectorType: 'secret',
+          credentialType: CredentialType.Ed25519Seed,
+          encryptedCredential: 'encrypted-credential',
+          address: TEST_ADDRESS,
+          publicKey: TEST_PUBLIC_KEY,
+        }
+      }
       return null
     })
     vi.mocked(mockDecrypt).mockResolvedValue('sEdTestSeed')
 
-    const address = await service.unlock()
+    const address = await service.unlock(TEST_PASSWORD)
 
     expect(address).toBe(TEST_ADDRESS)
-    expect(mockDecrypt).toHaveBeenCalledWith('encrypted-credential')
+    expect(mockDecrypt).toHaveBeenCalledWith('encrypted-credential', TEST_PASSWORD)
     expect(service.getAddress()).toBe(TEST_ADDRESS)
     expect(service.getStatus()).toBe('connected')
+  })
+
+  it('restoreSession returns locked when encrypted vault exists', async () => {
+    vi.mocked(mockLoad).mockImplementation(async (key: string) => {
+      if (key === 'wallet-session') {
+        return {
+          connectorType: 'secret',
+          credentialType: CredentialType.Ed25519Seed,
+          encryptedCredential: 'encrypted-credential',
+          address: TEST_ADDRESS,
+          publicKey: TEST_PUBLIC_KEY,
+        }
+      }
+      return null
+    })
+
+    const status = await service.restoreSession()
+    expect(status).toBe('locked')
   })
 })

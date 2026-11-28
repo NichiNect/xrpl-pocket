@@ -1,7 +1,7 @@
 import { getClient } from '../network'
 import type { AccountLine } from '~/types/account'
 import { AccountService } from '../account'
-import type { AccountInfoResponse, FeeResponse, SubmitResponse } from 'xrpl'
+import { TrustSetFlags } from 'xrpl'
 
 export class TrustLineService {
   private accountService: AccountService
@@ -24,27 +24,14 @@ export class TrustLineService {
       limit: string
       ripplingDisabled?: boolean
       frozen?: boolean
+      autoSubmit?: boolean
     },
   ): Promise<{ hash: string }> {
     const client = getClient()
 
-    const infoResponse = await client.request<AccountInfoResponse>({
-      command: 'account_info',
-      account: address,
-      ledger_index: 'validated',
-    })
-
-    const accountData = infoResponse.result.account_data
-    const sequence = accountData.Sequence
-
-    const feeResponse = await client.request<FeeResponse>({ command: 'fee' })
-    const fee = feeResponse.result.drops.open_ledger_fee
-
-    const tx: Record<string, unknown> = {
+    const baseTx: Record<string, unknown> = {
       TransactionType: 'TrustSet',
       Account: address,
-      Fee: fee,
-      Sequence: sequence,
       SigningPubKey: publicKey.toUpperCase(),
       LimitAmount: {
         currency: params.currency,
@@ -53,24 +40,33 @@ export class TrustLineService {
       },
     }
 
-    if (params.ripplingDisabled !== undefined) {
-      tx.Flags = params.ripplingDisabled ? 131072 : 0
+    let flags = 0
+    if (params.ripplingDisabled === true) {
+      flags |= TrustSetFlags.tfSetNoRipple
+    } else if (params.ripplingDisabled === false) {
+      flags |= TrustSetFlags.tfClearNoRipple
     }
 
     if (params.frozen) {
-      tx.Flags = (tx.Flags as number | undefined ?? 0) | 262144
+      flags |= TrustSetFlags.tfSetFreeze
     }
 
-    const result = await signer(tx)
-    const submitResponse = await client.request<SubmitResponse>({
-      command: 'submit',
-      tx_blob: result.txBlob,
-      fail_hard: false,
-    })
+    if (flags !== 0) {
+      baseTx.Flags = flags
+    }
 
-    const submitResult = submitResponse.result
-    if (submitResult.engine_result !== 'tesSUCCESS') {
-      throw new Error(`Failed to create trust line: ${submitResult.engine_result_message ?? submitResult.engine_result}`)
+    const prepared = await client.autofill(baseTx)
+    const result = await signer(prepared)
+
+    if (params.autoSubmit !== false) {
+      const validated = await client.submitAndWait(result.txBlob)
+      const meta = validated.result.meta
+      const txResult = typeof meta === 'object' && meta !== null && 'TransactionResult' in meta
+        ? String(meta.TransactionResult)
+        : undefined
+      if (txResult && txResult !== 'tesSUCCESS') {
+        throw new Error(`Failed to update trust line: ${txResult}`)
+      }
     }
 
     return { hash: result.hash }
@@ -83,6 +79,7 @@ export class TrustLineService {
     params: {
       currency: string
       issuer: string
+      autoSubmit?: boolean
     },
   ): Promise<{ hash: string }> {
     return this.create(address, publicKey, signer, {

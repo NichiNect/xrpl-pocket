@@ -10,7 +10,8 @@ import { CredentialType } from '~/types/credential'
 const ED25519_SEED_PREFIX = 'sEd'
 const FAMILY_SEED_PREFIX = 's'
 const HEX_REGEX = /^[0-9a-fA-F]+$/
-const PRIVATE_KEY_HEX_LENGTH = 64
+const RAW_PRIVATE_KEY_HEX_LENGTH = 64
+const PREFIXED_PRIVATE_KEY_HEX_LENGTH = 66
 
 function isHex(value: string, length: number): boolean {
   return value.length === length && HEX_REGEX.test(value)
@@ -42,11 +43,11 @@ function validateSeed(input: string): { valid: boolean; error?: string } {
   }
 }
 
-function validatePrivateKeyHex(hex: string): { valid: boolean; error?: string } {
+function validatePrivateKeyHex(hex: string, expectedBytes: number): { valid: boolean; error?: string } {
   try {
     const bytes = hexToBytes(hex)
-    if (bytes.length !== 32) {
-      return { valid: false, error: 'Private key must be exactly 32 bytes (64 hex characters).' }
+    if (bytes.length !== expectedBytes) {
+      return { valid: false, error: `Private key must be exactly ${expectedBytes} bytes.` }
     }
     return { valid: true }
   } catch {
@@ -74,23 +75,42 @@ export function detectCredential(input: string): CredentialDetectionResult {
     }
   }
 
-  if (isHex(trimmed, PRIVATE_KEY_HEX_LENGTH)) {
-    const hex = trimmed.toLowerCase()
-    const validation = validatePrivateKeyHex(hex)
+  if (isHex(trimmed, PREFIXED_PRIVATE_KEY_HEX_LENGTH)) {
+    const upper = trimmed.toUpperCase()
+    const validation = validatePrivateKeyHex(upper, 33)
     if (!validation.valid) {
       return { detected: false, info: null, error: validation.error ?? 'Invalid private key.' }
     }
-    const ed25519Prefix = hex.startsWith('ed')
-    if (ed25519Prefix) {
+    if (upper.startsWith('ED')) {
       return {
         detected: true,
-        info: { type: CredentialType.Ed25519PrivateKey, normalized: hex, raw: trimmed },
+        info: { type: CredentialType.Ed25519PrivateKey, normalized: upper, raw: trimmed },
+        error: null,
+      }
+    }
+    if (upper.startsWith('00')) {
+      return {
+        detected: true,
+        info: { type: CredentialType.Secp256k1PrivateKey, normalized: upper, raw: trimmed },
         error: null,
       }
     }
     return {
+      detected: false,
+      info: null,
+      error: '66-character hex private key must start with ED (Ed25519) or 00 (secp256k1).',
+    }
+  }
+
+  if (isHex(trimmed, RAW_PRIVATE_KEY_HEX_LENGTH)) {
+    const upper = trimmed.toUpperCase()
+    const validation = validatePrivateKeyHex(upper, 32)
+    if (!validation.valid) {
+      return { detected: false, info: null, error: validation.error ?? 'Invalid private key.' }
+    }
+    return {
       detected: true,
-      info: { type: CredentialType.Secp256k1PrivateKey, normalized: hex, raw: trimmed },
+      info: { type: CredentialType.Secp256k1PrivateKey, normalized: `00${upper}`, raw: trimmed },
       error: null,
     }
   }
@@ -98,7 +118,7 @@ export function detectCredential(input: string): CredentialDetectionResult {
   return {
     detected: false,
     info: null,
-    error: 'Unrecognized credential format. Enter an XRPL seed (s... or sEd...) or a 64-character hex private key.',
+    error: 'Unrecognized credential format. Enter an XRPL seed (s... or sEd...) or a 64/66-character hex private key.',
   }
 }
 
@@ -108,22 +128,31 @@ export function deriveWalletFromCredential(credential: CredentialInfo): { addres
     return {
       address: wallet.classicAddress,
       publicKey: wallet.publicKey,
-      privateKey: wallet.privateKey!,
+      privateKey: wallet.privateKey,
     }
   }
 
-  const privateKeyHex = credential.normalized
-  const privateKeyBytes = hexToBytes(privateKeyHex)
+  const normalizedUpper = credential.normalized.toUpperCase()
 
   if (credential.type === CredentialType.Ed25519PrivateKey) {
+    const rawHex = normalizedUpper.length === 66 && normalizedUpper.startsWith('ED')
+      ? normalizedUpper.slice(2)
+      : normalizedUpper
+    const privateKeyBytes = hexToBytes(rawHex)
     const publicKeyBytes = ed25519.getPublicKey(privateKeyBytes)
-    const publicKeyHex = 'ED' + bytesToHex(publicKeyBytes)
+    const publicKeyHex = `ED${bytesToHex(publicKeyBytes).toUpperCase()}`
+    const privateKeyHex = `ED${rawHex}`
     const address = deriveAddress(publicKeyHex)
     return { address, publicKey: publicKeyHex, privateKey: privateKeyHex }
   }
 
+  const rawHex = normalizedUpper.length === 66 && normalizedUpper.startsWith('00')
+    ? normalizedUpper.slice(2)
+    : normalizedUpper
+  const privateKeyBytes = hexToBytes(rawHex)
   const publicKeyBytes = secp256k1.getPublicKey(privateKeyBytes, true)
-  const publicKeyHex = bytesToHex(publicKeyBytes)
+  const publicKeyHex = bytesToHex(publicKeyBytes).toUpperCase()
+  const privateKeyHex = `00${rawHex}`
   const address = deriveAddress(publicKeyHex)
   return { address, publicKey: publicKeyHex, privateKey: privateKeyHex }
 }

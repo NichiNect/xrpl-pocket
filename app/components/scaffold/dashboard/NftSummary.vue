@@ -25,6 +25,7 @@ withDefaults(defineProps<Props>(), {
       title="No NFTs"
       description="You don't have any NFTs yet"
       icon="fa-solid fa-image"
+      compact
     />
 
     <div

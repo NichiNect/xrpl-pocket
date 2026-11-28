@@ -26,7 +26,7 @@ export class XamanApi {
   }
 
   async createPayload(request: XamanPayloadRequest): Promise<XamanPayloadResponse> {
-    const res = await fetch('https://xumm.app/api/v1/platform/payload', {
+    const res = await fetch('/api/xaman/payload', {
       method: 'POST',
       headers: this.headers,
       body: JSON.stringify(request),
@@ -38,7 +38,7 @@ export class XamanApi {
   }
 
   async getPayloadStatus(uuid: string): Promise<XamanPayloadStatus> {
-    const res = await fetch(`https://xumm.app/api/v1/platform/payload/${uuid}`, {
+    const res = await fetch(`/api/xaman/payload/${encodeURIComponent(uuid)}`, {
       headers: this.headers,
     })
     if (!res.ok) {
@@ -48,7 +48,7 @@ export class XamanApi {
   }
 
   async cancelPayload(uuid: string): Promise<void> {
-    await fetch(`https://xumm.app/api/v1/platform/payload/${uuid}`, {
+    await fetch(`/api/xaman/payload/${encodeURIComponent(uuid)}`, {
       method: 'DELETE',
       headers: this.headers,
     })

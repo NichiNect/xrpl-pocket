@@ -23,7 +23,9 @@ export function useTheme() {
   })
 
   watchEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark.value)
+    if (import.meta.client) {
+      document.documentElement.classList.toggle('dark', isDark.value)
+    }
   })
 
   return {

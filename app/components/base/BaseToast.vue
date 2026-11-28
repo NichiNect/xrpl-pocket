@@ -26,7 +26,7 @@ function removeToast(id: string) {
 
 <template>
   <Teleport to="body">
-    <div class="fixed bottom-20 right-4 z-[60] flex flex-col gap-2">
+    <div class="fixed bottom-20 left-4 right-4 z-[60] flex flex-col gap-2 sm:bottom-6 sm:left-auto sm:right-4">
       <TransitionGroup
         enter-active-class="transition-all duration-300"
         enter-from-class="translate-x-full opacity-0"
@@ -37,7 +37,7 @@ function removeToast(id: string) {
           v-for="toast in toasts"
           :key="toast.id"
           role="alert"
-          class="flex min-w-72 items-center gap-3 rounded-lg px-4 py-3 shadow-lg"
+          class="flex w-full max-w-[calc(100vw-2rem)] items-center gap-3 rounded-lg px-4 py-3 shadow-lg sm:min-w-72 sm:max-w-sm"
           :class="[
             toast.type === 'success' ? 'bg-success text-white' : '',
             toast.type === 'error' ? 'bg-danger text-white' : '',

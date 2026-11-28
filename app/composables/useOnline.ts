@@ -1,5 +1,5 @@
 export function useOnline() {
-  const online = ref(navigator.onLine)
+  const online = ref(true)
 
   function handleOnline() {
     online.value = true
@@ -10,6 +10,7 @@ export function useOnline() {
   }
 
   onMounted(() => {
+    online.value = navigator.onLine
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
   })

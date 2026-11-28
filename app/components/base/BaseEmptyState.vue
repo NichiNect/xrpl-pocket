@@ -5,20 +5,25 @@ interface Props {
   icon?: string
   actionLabel?: string
   actionTo?: string
+  compact?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   title: 'Nothing here yet',
   description: '',
   icon: 'fa-solid fa-box-open',
+  compact: false,
 })
 </script>
 
 <template>
-  <div class="flex flex-col items-center justify-center gap-4 py-16 text-center">
+  <div
+    class="flex flex-col items-center justify-center gap-3 text-center"
+    :class="compact ? 'py-7' : 'py-16'"
+  >
     <FontAwesomeIcon
       :icon="icon"
-      class="h-12 w-12 text-text-muted dark:text-text-muted-dark"
+      :class="compact ? 'h-9 w-9 text-text-muted dark:text-text-muted-dark' : 'h-12 w-12 text-text-muted dark:text-text-muted-dark'"
     />
     <div>
       <h3 class="text-base font-semibold text-text-primary dark:text-text-primary-dark">

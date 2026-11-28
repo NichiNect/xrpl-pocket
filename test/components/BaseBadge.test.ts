@@ -16,10 +16,10 @@ describe('BaseBadge', () => {
   it.each([
     ['default', 'bg-surface-alt'],
     ['primary', 'bg-primary-light'],
-    ['success', 'bg-success-light'],
-    ['warning', 'bg-warning-light'],
-    ['danger', 'bg-danger-light'],
-    ['info', 'bg-info-light'],
+    ['success', 'bg-emerald-100'],
+    ['warning', 'bg-amber-100'],
+    ['danger', 'bg-red-100'],
+    ['info', 'bg-blue-100'],
   ] as const)('renders with variant="%s"', (variant, expectedClass) => {
     const wrapper = mount(BaseBadge, {
       props: { variant },
@@ -55,10 +55,10 @@ describe('BaseBadge', () => {
   it.each([
     ['default', 'bg-text-secondary'],
     ['primary', 'bg-primary'],
-    ['success', 'bg-success'],
-    ['warning', 'bg-warning'],
-    ['danger', 'bg-danger'],
-    ['info', 'bg-info'],
+    ['success', 'bg-emerald-600'],
+    ['warning', 'bg-amber-600'],
+    ['danger', 'bg-red-600'],
+    ['info', 'bg-blue-600'],
   ] as const)('dot has correct color class for variant="%s"', (variant, expectedClass) => {
     const wrapper = mount(BaseBadge, {
       props: { dot: true, variant },

@@ -11,10 +11,11 @@ export function shortIssuer(issuer: string): string {
 }
 
 export function explorerUrl(hash: string, networkType?: string): string {
-  const base = networkType === 'mainnet'
-    ? 'https://xrpscan.com'
-    : networkType === 'testnet'
-      ? 'https://testnet.xrpscan.com'
-      : 'https://xrpscan.com'
-  return `${base}/tx/${hash}`
+  if (networkType === 'testnet') {
+    return `https://testnet.xrpl.org/transactions/${hash}`
+  }
+  if (networkType === 'devnet') {
+    return `https://devnet.xrpl.org/transactions/${hash}`
+  }
+  return `https://xrpscan.com/tx/${hash}`
 }

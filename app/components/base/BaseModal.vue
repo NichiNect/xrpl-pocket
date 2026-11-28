@@ -21,13 +21,14 @@ function close() {
 }
 
 function onBackdropClick(event: MouseEvent) {
-  if (event.target === event.currentTarget) {
+  if (props.closeable && event.target === event.currentTarget) {
     close()
   }
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
+  if (!props.modelValue) return
+  if (event.key === 'Escape' && props.closeable) {
     close()
   }
   if (event.key === 'Tab' && dialogRef.value) {

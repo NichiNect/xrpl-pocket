@@ -18,9 +18,9 @@ function getManager(): WalletManager {
 export function useWallet() {
   const store = useWalletStore()
 
-  async function connect(credential: CredentialInfo) {
+  async function connect(credential: CredentialInfo, password: string) {
     const m = getManager()
-    const account = await m.connectWithCredential(credential)
+    const account = await m.connectWithCredential(credential, password)
     store.setConnected(account.address, account.publicKey, 'secret')
     return account
   }
@@ -37,13 +37,17 @@ export function useWallet() {
     store.setLocked()
   }
 
-  async function unlock() {
+  async function unlock(password: string) {
     const m = getManager()
-    const account = await m.unlock()
+    const account = await m.unlock(password)
     if (account) {
       store.setConnected(account.address, account.publicKey, 'secret')
     }
     return account
+  }
+
+  async function revealSecret(password: string): Promise<string> {
+    return getManager().revealSecret(password)
   }
 
   async function restoreSession() {
@@ -146,6 +150,7 @@ export function useWallet() {
     disconnect,
     lock,
     unlock,
+    revealSecret,
     restoreSession,
     getAddress,
     getPublicKey,

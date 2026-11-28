@@ -41,6 +41,7 @@ withDefaults(defineProps<Props>(), {
       title="No Tokens"
       description="You don't have any tokens yet"
       icon="fa-solid fa-coins"
+      compact
     />
 
     <div v-else class="flex flex-col divide-y divide-border dark:divide-border-dark">

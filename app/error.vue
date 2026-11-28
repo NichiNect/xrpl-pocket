@@ -11,7 +11,8 @@ const statusMessage: Record<number, string> = {
   500: 'Internal server error',
 }
 
-const heading = computed(() => statusMessage[props.error.statusCode] ?? 'An error occurred')
+const statusCode = computed(() => props.error.statusCode ?? 500)
+const heading = computed(() => statusMessage[statusCode.value] ?? 'An error occurred')
 </script>
 
 <template>
@@ -22,7 +23,7 @@ const heading = computed(() => statusMessage[props.error.statusCode] ?? 'An erro
 
     <div class="text-center">
       <p class="text-4xl font-bold text-text-primary dark:text-text-primary-dark">
-        {{ error.statusCode }}
+        {{ statusCode }}
       </p>
       <p class="mt-2 text-lg font-medium text-text-primary dark:text-text-primary-dark">
         {{ heading }}
@@ -37,7 +38,7 @@ const heading = computed(() => statusMessage[props.error.statusCode] ?? 'An erro
         <FontAwesomeIcon icon="fa-solid fa-house" class="h-4 w-4" />
         Go Home
       </BaseButton>
-      <BaseButton variant="outline" @click="clearError({ redirect: error.url })">
+      <BaseButton variant="outline" @click="clearError()">
         <FontAwesomeIcon icon="fa-solid fa-rotate" class="h-4 w-4" />
         Try Again
       </BaseButton>

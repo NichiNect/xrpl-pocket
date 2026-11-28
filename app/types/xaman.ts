@@ -8,6 +8,7 @@ export interface XamanPayloadRequest {
   options?: {
     submit?: boolean
     expire?: number
+    force_network?: 'MAINNET' | 'TESTNET' | 'DEVNET'
     return_url?: {
       app?: string
       web?: string
@@ -57,6 +58,7 @@ export interface XamanPayloadStatus {
     disabled?: boolean
     uuidv4?: string
     icon_url?: string
+    issued_user_token?: string
   }
   payload?: Record<string, unknown>
 }
